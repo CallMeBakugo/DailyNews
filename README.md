@@ -1,0 +1,79 @@
+# Feedsmith
+
+Feedsmith is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a local library of articles and turns the article you are reading into a PDF with one click.
+
+## Install on CachyOS or Arch Linux
+
+Install the bundled pacman package, then open **Feedsmith** from the application menu or run `feedsmith`:
+
+```sh
+sudo pacman -U ./feedsmith-0.1.0-1-any.pkg.tar.zst
+```
+
+To build from source, place the bundled `feedsmith-0.1.0.tar.gz` alongside `PKGBUILD`, then run:
+
+```sh
+sudo pacman -S --needed base-devel
+makepkg -si
+```
+
+Qt selects the display backend for the current session. Use `QT_QPA_PLATFORM=wayland feedsmith` to select Wayland explicitly or `QT_QPA_PLATFORM=xcb feedsmith` to select X11. The Wayland Qt platform plugin must be present. The article pane uses software rendering by default for consistent behavior across both backends. The package uses the native Qt and Python packages from the distribution.
+
+The recipe and `.SRCINFO` are included for AUR publication. The package is distributed locally with this release. To make `paru -S feedsmith` available publicly, publish the source archive at a stable HTTPS URL, update the recipe's `url` and `source`, regenerate `.SRCINFO` using `makepkg --printsrcinfo`, and publish the recipe to the AUR.
+
+For Python development outside the distro package, use Python 3.12 or newer and a virtual environment:
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+feedsmith
+```
+
+## Subscribe and read
+
+1. Open **Discover & Subscribe** and paste a website or direct feed link. Try `https://omarchy.org`. Feedsmith checks the supplied URL, publisher links, and common feed paths.
+2. Choose a feed, preview its titles, and click **Subscribe**. Add the same feed with another filter to get another view. Use commas, pipes, or `OR` between case-insensitive terms. Spaces within a term form a phrase. A blank filter includes every entry.
+3. Open **Reader**. Click a source to merge its subscriptions or click a filter to see just its matches. **All** shows one copy of each matched article per feed, with combined filter labels. **Unread**, **Starred**, and **Saved** are views of the same library.
+
+The preview evaluates the content supplied by the feed. Filtered subscriptions check publisher pages in the background for additional matches. Article search uses SQLite FTS5 and searches titles and cached article text within the current view. Publisher pages are read through a local article renderer. On retrieval or extraction failure, the reader shows the feed copy. Publications can limit the content available through either route.
+
+Use **Edit** in Discover & Subscribe to change a filter or the feed's refresh interval. The interval applies to subscriptions sharing the feed. A paused subscription keeps its matches and stops receiving updates until resumed. Active feeds refresh on a staggered schedule, every 15 minutes by default, using conditional requests where supported.
+
+The first launch includes three offline help articles in **Feedsmith Journal**. You can delete this subscription after reading it. Use **Import OPML** to add the bundled `sample.opml`, which includes Omarchy and three filtered 404 Media subscriptions. OPML export preserves feed addresses and Feedsmith's optional filter, pause, and interval settings.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `j` / `k` or `↓` / `↑` | Move through the article list |
+| `o` or `Enter` in the article list | Open the selected article |
+| `m` | Toggle read or unread |
+| `s` | Toggle the star |
+| `p` | Save the open article as a PDF |
+| `Ctrl+L` | Open Discover & Subscribe |
+| `Ctrl+F` | Focus article search |
+| `Ctrl+R` | Refresh active feeds |
+| `Ctrl++` / `Ctrl+-` | Adjust article text size |
+| `Ctrl+,` | Open Preferences |
+| `Ctrl+Q` | Quit Feedsmith |
+
+## PDF archives and offline reading
+
+**Save as PDF** opens a separate print layout with text, cached pictures, and linked video thumbnails or video cards. Every page includes the retrieval date and a clickable source URL when available. Files use `YYYY-MM-DD — Source — Title.pdf`, with a suffix if a file already has that name. **Saved** lists archived articles. Use **Open PDF** to open their copies in the system PDF viewer.
+
+Cached articles and downloaded images remain available offline. Supported direct video files play in the article while online. Hosted embeds open from a thumbnail or link in the default browser. **Work offline** in Preferences suspends new discovery, refresh, extraction, and video playback requests.
+
+Preferences also control the archive folder, article font size, theme, and mark-read behavior. Enable the tray to keep refreshing after closing the window on a desktop that supports system trays. **Quit** exits from the tray.
+
+| Location | Contents |
+| --- | --- |
+| `~/.config/feedsmith/settings.ini` | Settings, active view, selected article, sidebar expansion, and column sizes |
+| `~/.local/share/feedsmith/library.sqlite3` | Feeds, subscriptions, cached articles and images, read/star state, PDF paths, and article scroll positions |
+| `~/Documents/Feedsmith/` | Default archive, under the desktop's configured Documents directory |
+
+Feedsmith honors `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. To back up the library, quit Feedsmith and copy the settings and data directories along with any archived PDFs.
+
+## Tests
+
+Run `python -m unittest discover -s tests -v` from the source directory. The core tests use fixtures and in-memory HTTP responses.

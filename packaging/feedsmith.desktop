@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Feedsmith
+Comment=Read RSS and Atom feeds and archive articles as PDFs
+Exec=feedsmith
+Icon=feedsmith
+Terminal=false
+Categories=Network;News;
+Keywords=RSS;Atom;Feeds;News;
+StartupNotify=true

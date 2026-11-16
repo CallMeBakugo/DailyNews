@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Feedsmith sample subscriptions</title></head>
+  <body>
+    <outline type="rss" text="Omarchy – News" title="Omarchy – News"
+      xmlUrl="https://omarchy.org/news/rss.xml" htmlUrl="https://omarchy.org/"/>
+    <outline text="404 Media">
+      <outline type="rss" text="404 Media — flock" title="404 Media" feedsmithFilter="flock"
+        xmlUrl="https://www.404media.co/rss/" htmlUrl="https://www.404media.co/"/>
+      <outline type="rss" text="404 Media — privacy" title="404 Media" feedsmithFilter="privacy"
+        xmlUrl="https://www.404media.co/rss/" htmlUrl="https://www.404media.co/"/>
+      <outline type="rss" text="404 Media — data-breach" title="404 Media" feedsmithFilter="data-breach"
+        xmlUrl="https://www.404media.co/rss/" htmlUrl="https://www.404media.co/"/>
+    </outline>
+  </body>
+</opml>

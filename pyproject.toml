@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "feedsmith"
+version = "0.1.0"
+description = "A local RSS and Atom reader with full-article PDF archives"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.8",
+    "feedparser>=6",
+    "httpx>=0.27",
+    "lxml>=5",
+    "readability-lxml>=0.8.3",
+    "Pillow>=10",
+    "PyMuPDF>=1.24",
+]
+
+[project.scripts]
+feedsmith = "feedsmith.app:main"
+
+[tool.setuptools]
+packages = ["feedsmith"]
