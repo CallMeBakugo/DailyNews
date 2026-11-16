@@ -224,6 +224,10 @@ class MainWindow(QMainWindow):
         self.search.setAccessibleName("Search articles in this view")
         self.search.returnPressed.connect(self.open_first_match)
         list_header.addWidget(self.search)
+        self.mark_all_button = button("Mark all as read")
+        self.mark_all_button.setToolTip("Mark all articles in this view or search result as read")
+        self.mark_all_button.clicked.connect(self.mark_all_read)
+        list_header.addWidget(self.mark_all_button, alignment=Qt.AlignmentFlag.AlignRight)
         list_layout.addLayout(list_header)
         self.article_stack = QStackedWidget()
         self.article_list = QListWidget(objectName="articleList")
@@ -442,6 +446,7 @@ class MainWindow(QMainWindow):
         search = self.search.text().strip()
         articles = [dict(row) for row in self.store.articles(self.scope, search)]
         count = len(articles)
+        self.mark_all_button.setEnabled(any(not article["is_read"] for article in articles))
         if self.scope[0] == "unread" and self.article_id and not search and not (
             any(article["id"] == self.article_id for article in articles)
         ):
@@ -627,6 +632,12 @@ class MainWindow(QMainWindow):
         if article is not None:
             self.store.mark_read(self.article_id, not article["is_read"])
             self.library_changed()
+
+    def mark_all_read(self):
+        count = self.store.mark_all_read(self.scope, self.search.text().strip())
+        self.library_changed()
+        if count:
+            self.show_status(f"Marked {count} article{'s' if count != 1 else ''} as read.")
 
     def toggle_star(self):
         if self.article_id:

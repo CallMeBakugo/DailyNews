@@ -7,12 +7,12 @@ Feedsmith is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a
 From the repository root, install the bundled pacman package.
 
 ```sh
-sudo pacman -U ./release/feedsmith-0.1.0-1-any.pkg.tar.zst
+sudo pacman -U ./release/feedsmith-0.1.1-1-any.pkg.tar.zst
 ```
 
 If you downloaded the package on its own, pass its absolute path to `pacman -U`. Then open **Feedsmith** from the application menu or run `feedsmith`.
 
-To build from source, place the bundled `feedsmith-0.1.0.tar.gz` alongside `PKGBUILD`, then run:
+To build from source, place the bundled `feedsmith-0.1.1.tar.gz` alongside `PKGBUILD`, then run:
 
 ```sh
 sudo pacman -S --needed base-devel
@@ -39,6 +39,8 @@ feedsmith
 3. Open **Reader**. Click a source to merge its subscriptions or click a filter to see just its matches. **All** shows one copy of each matched article per feed, with combined filter labels. **Unread**, **Starred**, and **Saved** are views of the same library.
 
 The preview evaluates the content supplied by the feed. Filtered subscriptions check publisher pages in the background for additional matches. Article search uses SQLite FTS5 and searches titles and cached article text within the current view. Publisher pages are read through a local article renderer. On retrieval or extraction failure, the reader shows the feed copy. Publications can limit the content available through either route.
+
+Use **Mark all as read** below the search box to clear unread articles in the current view. If a search is active, the button applies to those results. Choose **All** with an empty search box to mark the entire library as read.
 
 Use **Edit** in Discover & Subscribe to change a filter or the feed's refresh interval. The interval applies to subscriptions sharing the feed. A paused subscription keeps its matches and stops receiving updates until resumed. Active feeds refresh on a staggered schedule, every 15 minutes by default, using conditional requests where supported.
 

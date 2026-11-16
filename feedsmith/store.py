@@ -329,7 +329,7 @@ class Store:
                 (icon, int(time.time()), feed_id),
             )
 
-    def articles(self, scope: tuple[str, int | str | None], search: str):
+    def _article_filter(self, scope: tuple[str, int | str | None], search: str):
         kind, key = scope
         membership = "EXISTS (SELECT 1 FROM matches m WHERE m.article_id=a.id)"
         clauses = {
@@ -345,9 +345,13 @@ class Store:
         if search:
             words = re.findall(r"[^\W_]+", search, re.UNICODE)
             if not words:
-                return []
+                return "0", []
             params.append(" ".join(f'"{word}"*' for word in words))
             clause += " AND a.id IN (SELECT rowid FROM article_text WHERE article_text MATCH ?)"
+        return clause, params
+
+    def articles(self, scope: tuple[str, int | str | None], search: str):
+        clause, params = self._article_filter(scope, search)
         return self.db.execute(
             f"""SELECT a.id,a.title,a.published,a.first_seen,a.is_read,a.starred,a.saved_path,
                        f.title AS source FROM articles a JOIN feeds f ON f.id=a.feed_id
@@ -371,6 +375,16 @@ class Store:
     def mark_read(self, article_id: int, read: bool):
         with self.db:
             self.db.execute("UPDATE articles SET is_read=? WHERE id=?", (read, article_id))
+
+    def mark_all_read(self, scope: tuple[str, int | str | None], search: str) -> int:
+        clause, params = self._article_filter(scope, search)
+        with self.db:
+            return self.db.execute(
+                f"""UPDATE articles SET is_read=1 WHERE id IN (
+                    SELECT a.id FROM articles a JOIN feeds f ON f.id=a.feed_id
+                    WHERE a.is_read=0 AND ({clause})
+                )""", params,
+            ).rowcount
 
     def toggle_star(self, article_id: int):
         with self.db:

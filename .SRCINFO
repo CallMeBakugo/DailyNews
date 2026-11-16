@@ -1,6 +1,6 @@
 pkgbase = feedsmith
 	pkgdesc = RSS and Atom reader with local PDF archives
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	arch = any
 	license = LicenseRef-Feedsmith
@@ -21,7 +21,7 @@ pkgbase = feedsmith
 	depends = inter-font
 	depends = otf-crimson
 	optdepends = qt6-wayland: native Wayland plugin if distributed separately from qt6-base
-	source = feedsmith-0.1.0.tar.gz
-	sha256sums = 025d4a4d811d3a411461a0ef82596ee8de22c1a27378733450ede196e247871c
+	source = feedsmith-0.1.1.tar.gz
+	sha256sums = c7c89c3a685db0482654315f107b369637cc84b2c392a5723aa3152644ccc077
 
 pkgname = feedsmith

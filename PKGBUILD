@@ -1,5 +1,5 @@
 pkgname=feedsmith
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='RSS and Atom reader with local PDF archives'
 arch=('any')
@@ -10,7 +10,7 @@ depends=('python' 'pyside6' 'qt6-webengine' 'qt6-svg' 'python-feedparser' 'pytho
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 optdepends=('qt6-wayland: native Wayland plugin if distributed separately from qt6-base')
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('025d4a4d811d3a411461a0ef82596ee8de22c1a27378733450ede196e247871c')
+sha256sums=('c7c89c3a685db0482654315f107b369637cc84b2c392a5723aa3152644ccc077')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"

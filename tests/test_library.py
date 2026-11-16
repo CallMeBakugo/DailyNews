@@ -181,6 +181,26 @@ class StoreTests(TestCase):
         self.assertEqual(len(self.store.articles(("subscription", sub), "")), 2)
         self.assertEqual(self.store.feeds()[0]["next_refresh"], 0)
 
+    def test_mark_all_read_respects_subscriptions_and_search(self):
+        privacy = self.feed.entries[0]
+        second = replace(privacy, key="other", title="Flock policy update")
+        first_feed = replace(self.feed, entries=(privacy, second))
+        first_sub = self.store.add_feed(first_feed, "", 100)
+        filtered_sub = self.store.add_feed(first_feed, "privacy", 100)
+        other_feed = replace(
+            self.feed, url="https://other.example/rss", site_url="https://other.example/",
+        )
+        other_sub = self.store.add_feed(other_feed, "", 100)
+
+        self.assertEqual(self.store.mark_all_read(("subscription", first_sub), "!!!"), 0)
+        self.assertEqual(self.store.mark_all_read(("subscription", first_sub), "privacy"), 1)
+        self.assertTrue(self.store.articles(("subscription", filtered_sub), "")[0]["is_read"])
+        self.assertFalse(self.store.articles(("subscription", other_sub), "")[0]["is_read"])
+        self.assertEqual(self.store.unread_count(), 2)
+        self.assertEqual(self.store.mark_all_read(("all", None), ""), 2)
+        self.assertEqual(self.store.mark_all_read(("all", None), ""), 0)
+        self.assertEqual(self.store.articles(("unread", None), ""), [])
+
     def test_archive_names_are_sanitized_and_write_preserves_existing_pdf(self):
         name = filename({"published": 0, "first_seen": 2_000_000, "source": "../A:", "title": "é/" * 200})
         self.assertTrue(name.endswith(".pdf"))
