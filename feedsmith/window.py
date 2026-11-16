@@ -792,3 +792,6 @@ class MainWindow(QMainWindow):
             event.ignore()
         else:
             super().closeEvent(event)
+            if self.quit_requested:
+                # A window hidden in the tray cannot trigger Qt's last-window quit.
+                QTimer.singleShot(0, QApplication.instance().quit)
