@@ -4,7 +4,7 @@ Feedsmith is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a
 
 ## Install on CachyOS or Arch Linux
 
-From the repository root, install the bundled pacman package.
+The reader keeps articles available after their feed changes and lets you archive selected articles as PDFs. From the repository root, install the bundled pacman package.
 
 ```sh
 sudo pacman -U ./release/feedsmith-0.1.2-1-any.pkg.tar.zst
