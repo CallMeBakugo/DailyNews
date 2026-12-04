@@ -67,7 +67,7 @@ class MainWindow(QMainWindow):
         self.list_signature = None
         self.dark = False
 
-        self.setWindowTitle("Feedsmith")
+        self.setWindowTitle("DailyNews")
         self.setWindowIcon(app_icon())
         self.resize(1260, 790)
         self.setMinimumSize(830, 615)
@@ -106,7 +106,7 @@ class MainWindow(QMainWindow):
         self.service.status.connect(self.show_status)
         self.tray = QSystemTrayIcon(self)
         self.tray_menu = QMenu(self)
-        self.tray_menu.addAction("Open Feedsmith", self.show_window)
+        self.tray_menu.addAction("Open DailyNews", self.show_window)
         self.tray_menu.addAction("Refresh feeds", self.service.refresh_all)
         self.tray_menu.addSeparator()
         self.tray_menu.addAction("Quit", self.quit)
@@ -140,7 +140,7 @@ class MainWindow(QMainWindow):
         logo = label("")
         logo.setPixmap(app_icon().pixmap(29, 29))
         bar.addWidget(logo)
-        bar.addWidget(label("Feedsmith", "brand"))
+        bar.addWidget(label("DailyNews", "brand"))
         bar.addSpacing(22)
         self.reader_nav = button("Reader", "ghost")
         self.reader_nav.clicked.connect(self.show_reader)
@@ -571,7 +571,7 @@ class MainWindow(QMainWindow):
             signature = (None, theme)
             if signature == self.render_signature:
                 return
-            page = document("Feedsmith", '<main class="empty"><h1>Choose an article</h1>'
+            page = document("DailyNews", '<main class="empty"><h1>Choose an article</h1>'
                             '<p>Select a title from the list to start reading.</p></main>',
                             dark=theme[0], font_size=theme[1], online=False)
 
@@ -737,7 +737,7 @@ class MainWindow(QMainWindow):
             self.show_status(f"Imported {num} subscription{'s' if num != 1 else ''}.")
 
     def export_opml(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Export subscriptions", "feedsmith.opml", "OPML files (*.opml)")
+        path, _ = QFileDialog.getSaveFileName(self, "Export subscriptions", "dailynews.opml", "OPML files (*.opml)")
         if not path:
             return
         try:
@@ -754,7 +754,7 @@ class MainWindow(QMainWindow):
             return
         count = self.store.unread_count()
         self.tray.setIcon(app_icon("99+" if count > 99 else str(count) if count else ""))
-        self.tray.setToolTip(f"Feedsmith · {count} unread")
+        self.tray.setToolTip(f"DailyNews · {count} unread")
         if not self.tray.isVisible():
             self.tray.show()
 

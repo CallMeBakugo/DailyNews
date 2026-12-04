@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Feedsmith
+Name=DailyNews
 Comment=Read RSS and Atom feeds and archive articles as PDFs
-Exec=feedsmith
-Icon=feedsmith
+Exec=dailynews
+Icon=dailynews
 Terminal=false
 Categories=Network;News;
 Keywords=RSS;Atom;Feeds;News;

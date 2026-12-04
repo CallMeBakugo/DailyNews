@@ -1,16 +1,19 @@
-pkgname=feedsmith
-pkgver=0.1.2
+pkgname=dailynews
+pkgver=0.1.3
 pkgrel=1
 pkgdesc='RSS and Atom reader with local PDF archives'
 arch=('any')
-license=('LicenseRef-Feedsmith')
+provides=("feedsmith=$pkgver")
+conflicts=('feedsmith')
+replaces=('feedsmith')
+license=('LicenseRef-DailyNews')
 depends=('python' 'pyside6' 'qt6-webengine' 'qt6-svg' 'python-feedparser' 'python-httpx'
          'python-lxml' 'python-readability-lxml' 'python-pillow' 'python-pymupdf'
          'inter-font' 'otf-crimson')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 optdepends=('qt6-wayland: native Wayland plugin if distributed separately from qt6-base')
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('3c0a537a1b53884eb9aef7eeafb703e7af80d0b0fc51b24198af86fec77e6bda')
+sha256sums=('75748f5de146955eb02df3c882c1713873858089710279c005f520763b3ef0af')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
@@ -25,11 +28,11 @@ check() {
 package() {
   cd "$srcdir/$pkgname-$pkgver"
   python -m installer --prefix /usr --destdir "$pkgdir" dist/*.whl
-  sed -i '1c\#!/usr/bin/python' "$pkgdir/usr/bin/feedsmith"
-  install -Dm644 packaging/feedsmith.desktop "$pkgdir/usr/share/applications/feedsmith.desktop"
+  sed -i '1c\#!/usr/bin/python' "$pkgdir/usr/bin/dailynews" "$pkgdir/usr/bin/feedsmith"
+  install -Dm644 packaging/dailynews.desktop "$pkgdir/usr/share/applications/dailynews.desktop"
   for size in 64 128 256; do
-    install -Dm644 "packaging/feedsmith-$size.png" \
-      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/feedsmith.png"
+    install -Dm644 "packaging/dailynews-$size.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/dailynews.png"
   done
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 sample.opml "$pkgdir/usr/share/doc/$pkgname/sample.opml"

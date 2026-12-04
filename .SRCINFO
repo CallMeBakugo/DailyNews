@@ -1,9 +1,9 @@
-pkgbase = feedsmith
+pkgbase = dailynews
 	pkgdesc = RSS and Atom reader with local PDF archives
-	pkgver = 0.1.2
+	pkgver = 0.1.3
 	pkgrel = 1
 	arch = any
-	license = LicenseRef-Feedsmith
+	license = LicenseRef-DailyNews
 	makedepends = python-build
 	makedepends = python-installer
 	makedepends = python-setuptools
@@ -21,7 +21,10 @@ pkgbase = feedsmith
 	depends = inter-font
 	depends = otf-crimson
 	optdepends = qt6-wayland: native Wayland plugin if distributed separately from qt6-base
-	source = feedsmith-0.1.2.tar.gz
-	sha256sums = 3c0a537a1b53884eb9aef7eeafb703e7af80d0b0fc51b24198af86fec77e6bda
+	provides = feedsmith=0.1.3
+	conflicts = feedsmith
+	replaces = feedsmith
+	source = dailynews-0.1.3.tar.gz
+	sha256sums = 75748f5de146955eb02df3c882c1713873858089710279c005f520763b3ef0af
 
-pkgname = feedsmith
+pkgname = dailynews

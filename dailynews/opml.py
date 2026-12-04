@@ -1,4 +1,4 @@
-"""Standard OPML with optional Feedsmith filter and refresh attributes."""
+"""Standard OPML with optional DailyNews filter and refresh attributes."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,7 +54,7 @@ def read_opml(path: Path) -> list[Outline]:
 
 def write_opml(path: Path, subscriptions):
     root = etree.Element("opml", version="2.0")
-    etree.SubElement(etree.SubElement(root, "head"), "title").text = "Feedsmith subscriptions"
+    etree.SubElement(etree.SubElement(root, "head"), "title").text = "DailyNews subscriptions"
     body = etree.SubElement(root, "body")
     for subscription in subscriptions:
         attributes = {

@@ -1,27 +1,29 @@
-# Feedsmith
+# DailyNews
 
-Feedsmith is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a local library of articles and turns the article you are reading into a PDF with one click.
+DailyNews is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a local library of articles and turns the article you are reading into a PDF with one click.
 
 ## Install on CachyOS or Arch Linux
 
 The reader keeps articles available after their feed changes and lets you archive selected articles as PDFs. From the repository root, install the bundled pacman package.
 
 ```sh
-sudo pacman -U ./release/feedsmith-0.1.2-1-any.pkg.tar.zst
+sudo pacman -U ./release/dailynews-0.1.3-1-any.pkg.tar.zst
 ```
 
-If you downloaded the package on its own, pass its absolute path to `pacman -U`. Then open **Feedsmith** from the application menu or run `feedsmith`.
+If you downloaded the package on its own, pass its absolute path to `pacman -U`. Then open **DailyNews** from the application menu or run `dailynews`.
 
-To build from source, place the bundled `feedsmith-0.1.2.tar.gz` alongside `PKGBUILD`, then run:
+When upgrading from Feedsmith, quit the reader and accept the package replacement when pacman prompts. DailyNews opens your existing Feedsmith library, settings, and PDF archive in place. The old `feedsmith` command also launches DailyNews.
+
+To build from source, place the bundled `dailynews-0.1.3.tar.gz` alongside `PKGBUILD`, then run:
 
 ```sh
 sudo pacman -S --needed base-devel
 makepkg -si
 ```
 
-Qt selects the display backend for the current session. Use `QT_QPA_PLATFORM=wayland feedsmith` to select Wayland explicitly or `QT_QPA_PLATFORM=xcb feedsmith` to select X11. The Wayland Qt platform plugin must be present. The article pane uses software rendering by default for consistent behavior across both backends. The package uses the native Qt and Python packages from the distribution.
+Qt selects the display backend for the current session. Use `QT_QPA_PLATFORM=wayland dailynews` to select Wayland explicitly or `QT_QPA_PLATFORM=xcb dailynews` to select X11. The Wayland Qt platform plugin must be present. The article pane uses software rendering by default for consistent behavior across both backends. The package uses the native Qt and Python packages from the distribution.
 
-The recipe and `.SRCINFO` are included for AUR publication. The package is distributed locally with this release. To make `paru -S feedsmith` available publicly, publish the source archive at a stable HTTPS URL, update the recipe's `url` and `source`, regenerate `.SRCINFO` using `makepkg --printsrcinfo`, and publish the recipe to the AUR.
+The recipe and `.SRCINFO` are included for AUR publication. The package is distributed locally with this release. To make `paru -S dailynews` available publicly, publish the source archive at a stable HTTPS URL, update the recipe's `url` and `source`, regenerate `.SRCINFO` using `makepkg --printsrcinfo`, and publish the recipe to the AUR.
 
 For Python development outside the distro package, use Python 3.12 or newer and a virtual environment:
 
@@ -29,12 +31,12 @@ For Python development outside the distro package, use Python 3.12 or newer and 
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e .
-feedsmith
+dailynews
 ```
 
 ## Subscribe and read
 
-1. Open **Discover & Subscribe** and paste a website or direct feed link. Try `https://omarchy.org`. Feedsmith checks the supplied URL, publisher links, and common feed paths.
+1. Open **Discover & Subscribe** and paste a website or direct feed link. Try `https://omarchy.org`. DailyNews checks the supplied URL, publisher links, and common feed paths.
 2. Choose a feed, preview its titles, and click **Subscribe**. Add the same feed with another filter to get another view. Use commas, pipes, or `OR` between case-insensitive terms. Spaces within a term form a phrase. A blank filter includes every entry.
 3. Open **Reader**. Click a source to merge its subscriptions or click a filter to see just its matches. **All** shows one copy of each matched article per feed, with combined filter labels. **Unread**, **Starred**, and **Saved** are views of the same library.
 
@@ -44,7 +46,7 @@ Use **Mark all as read** below the search box to clear unread articles in the cu
 
 Use **Edit** in Discover & Subscribe to change a filter or the feed's refresh interval. The interval applies to subscriptions sharing the feed. A paused subscription keeps its matches and stops receiving updates until resumed. Active feeds refresh on a staggered schedule, every 15 minutes by default, using conditional requests where supported.
 
-The first launch includes three offline help articles in **Feedsmith Journal**. You can delete this subscription after reading it. Use **Import OPML** to add the bundled `sample.opml`, which includes Omarchy and three filtered 404 Media subscriptions. OPML export preserves feed addresses and Feedsmith's optional filter, pause, and interval settings.
+The first launch includes three offline help articles in **DailyNews Journal**. You can delete this subscription after reading it. Use **Import OPML** to add the bundled `sample.opml`, which includes Omarchy and three filtered 404 Media subscriptions. OPML export preserves feed addresses and DailyNews's optional filter, pause, and interval settings.
 
 ## Keyboard shortcuts
 
@@ -60,7 +62,7 @@ The first launch includes three offline help articles in **Feedsmith Journal**. 
 | `Ctrl+R` | Refresh active feeds |
 | `Ctrl++` / `Ctrl+-` | Adjust article text size |
 | `Ctrl+,` | Open Preferences |
-| `Ctrl+Q` | Quit Feedsmith |
+| `Ctrl+Q` | Quit DailyNews |
 
 ## PDF archives and offline reading
 
@@ -70,13 +72,15 @@ Cached articles and downloaded images remain available offline. Supported direct
 
 Preferences also control the archive folder, article font size, theme, and mark-read behavior. Enable the tray to keep refreshing after closing the window on a desktop that supports system trays. **Quit** exits from the tray.
 
+New installations use the following locations.
+
 | Location | Contents |
 | --- | --- |
-| `~/.config/feedsmith/settings.ini` | Settings, active view, selected article, sidebar expansion, and column sizes |
-| `~/.local/share/feedsmith/library.sqlite3` | Feeds, subscriptions, cached articles and images, read/star state, PDF paths, and article scroll positions |
-| `~/Documents/Feedsmith/` | Default archive, under the desktop's configured Documents directory |
+| `~/.config/dailynews/settings.ini` | Settings, active view, selected article, sidebar expansion, and column sizes |
+| `~/.local/share/dailynews/library.sqlite3` | Feeds, subscriptions, cached articles and images, read/star state, PDF paths, and article scroll positions |
+| `~/Documents/DailyNews/` | Default archive, under the desktop's configured Documents directory |
 
-Feedsmith honors `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. To back up the library, quit Feedsmith and copy the settings and data directories along with any archived PDFs.
+DailyNews honors `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. To back up the library, quit DailyNews and copy the settings and data directories along with any archived PDFs.
 
 ## Tests
 

@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "feedsmith"
-version = "0.1.2"
+name = "dailynews"
+version = "0.1.3"
 description = "A local RSS and Atom reader with full-article PDF archives"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -19,7 +19,8 @@ dependencies = [
 ]
 
 [project.scripts]
-feedsmith = "feedsmith.app:main"
+dailynews = "dailynews.app:main"
+feedsmith = "dailynews.app:main"
 
 [tool.setuptools]
-packages = ["feedsmith"]
+packages = ["dailynews"]

@@ -1,4 +1,4 @@
-"""Feedsmith's desktop entry point."""
+"""DailyNews's desktop entry point."""
 
 import argparse
 import logging
@@ -22,9 +22,15 @@ def xdg_path(variable, fallback):
     return configured if configured.is_absolute() else Path.home() / fallback
 
 
+def storage_directory(parent, new_name, legacy_name):
+    legacy = parent / legacy_name
+    current = parent / new_name
+    return legacy if legacy.is_dir() and not current.exists() else current
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Feedsmith RSS and Atom reader")
-    parser.add_argument("--version", action="version", version=f"Feedsmith {__version__}")
+    parser = argparse.ArgumentParser(description="DailyNews RSS and Atom reader")
+    parser.add_argument("--version", action="version", version=f"DailyNews {__version__}")
     parser.add_argument("--debug", action="store_true", help="Log background operations to the terminal")
     options = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if options.debug else logging.WARNING)
@@ -34,25 +40,25 @@ def main():
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --disable-gpu-compositing")
     register_scheme()
     app = QApplication([sys.argv[0]])
-    app.setApplicationName("Feedsmith")
+    app.setApplicationName("DailyNews")
     app.setApplicationVersion(__version__)
-    app.setDesktopFileName("feedsmith")
-    config = xdg_path("XDG_CONFIG_HOME", ".config") / "feedsmith"
-    data = xdg_path("XDG_DATA_HOME", ".local/share") / "feedsmith"
+    app.setDesktopFileName("dailynews")
+    config = storage_directory(xdg_path("XDG_CONFIG_HOME", ".config"), "dailynews", "feedsmith")
+    data = storage_directory(xdg_path("XDG_DATA_HOME", ".local/share"), "dailynews", "feedsmith")
     db_path = data / "library.sqlite3"
     documents = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
-    archive = (Path(documents) if documents else Path.home() / "Documents") / "Feedsmith"
+    archive = storage_directory(Path(documents) if documents else Path.home() / "Documents", "DailyNews", "Feedsmith")
     try:
         data.mkdir(parents=True, exist_ok=True)
         config.mkdir(parents=True, exist_ok=True)
-        lock = QLockFile(str(data / "feedsmith.lock"))
+        lock = QLockFile(str(data / f"{data.name}.lock"))
         lock.setStaleLockTime(0)
         if not lock.tryLock(0):
-            QMessageBox.warning(None, "Feedsmith", "Feedsmith is already open or the library folder is unavailable.")
+            QMessageBox.warning(None, "DailyNews", "DailyNews is already open or the library folder is unavailable.")
             return 1
         store = Store(db_path)
     except (OSError, sqlite3.Error, ValueError, RuntimeError) as error:
-        QMessageBox.critical(None, "Feedsmith", f"Could not open the library.\n{error}")
+        QMessageBox.critical(None, "DailyNews", f"Could not open the library.\n{error}")
         return 1
     try:
         settings = QSettings(str(config / "settings.ini"), QSettings.Format.IniFormat)

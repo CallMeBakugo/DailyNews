@@ -60,7 +60,7 @@ class LibraryService(QObject):
 
     def discover(self, url, callback):
         if self.offline:
-            callback(None, "Feedsmith is offline. Turn off Work Offline to discover feeds.")
+            callback(None, "DailyNews is offline. Turn off Work Offline to discover feeds.")
             return
         self.submit(self.discovery_pool, lambda: network.discover(url), callback)
 
@@ -69,7 +69,7 @@ class LibraryService(QObject):
 
     def refresh_all(self):
         if self.offline:
-            self.status.emit("Feedsmith is offline. Turn off Work Offline to refresh.")
+            self.status.emit("DailyNews is offline. Turn off Work Offline to refresh.")
             return
         feeds = self.remote_feeds()
         self.manual_queue.update(row["id"] for row in feeds if row["id"] not in self.feeds_running)

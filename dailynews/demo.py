@@ -18,7 +18,7 @@ ARTICLES = (
         <h2>Read at your own pace</h2>
         <p>Use <kbd>j</kbd> and <kbd>k</kbd> to move through the list and <kbd>Enter</kbd>
         to open your selection. Articles you open are kept in the local library,
-        including images that Feedsmith was able to download.</p>
+        including images that DailyNews was able to download.</p>
         <p>The next two articles try out keyword filters and PDF archiving.
         You can remove this demo from the subscription list whenever you’re done.</p>""",
     ),
@@ -28,7 +28,7 @@ ARTICLES = (
         a different keyword filter to give each topic its own article list.</p>
         <h2>Start with a phrase</h2>
         <p>Try <code>data breach</code> as a phrase or <code>flock OR privacy</code>
-        to match either term. You can also separate terms with commas. Feedsmith
+        to match either term. You can also separate terms with commas. DailyNews
         checks the title, the feed copy, and the extracted article text without
         requiring matching capitalization.</p>
         <h2>See the overlap</h2>
@@ -42,11 +42,11 @@ ARTICLES = (
         <strong>Save as PDF</strong> or press <kbd>p</kbd> to make a portable copy
         of the article you’re reading.</p>
         <h2>Find your archive</h2>
-        <p>PDFs go into a Feedsmith folder in Documents by default. You can choose
+        <p>PDFs go into a DailyNews folder in Documents by default. You can choose
         another folder in Settings. Every PDF page carries the retrieval date and,
         when available, a link back to the original article.</p>
         <p>Use <strong>Saved</strong> to find PDFs and open them from the reader.
-        Use <strong>Starred</strong> for articles you want to find again in Feedsmith.
+        Use <strong>Starred</strong> for articles you want to find again in DailyNews.
         Press <kbd>s</kbd> to star the current article.</p>""",
     ),
 )
@@ -55,4 +55,4 @@ ARTICLES = (
 def seed(store):
     entries = tuple(Entry(key, title, "", None, clean_content(body, ""))
                     for key, title, body in ARTICLES)
-    store.add_feed(Feed(DEMO_URL, "Feedsmith Journal", "https://feedsmith.invalid/", "", entries), "", 0)
+    store.add_feed(Feed(DEMO_URL, "DailyNews Journal", "https://feedsmith.invalid/", "", entries), "", 0)

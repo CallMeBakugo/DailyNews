@@ -323,7 +323,7 @@ class Preferences(QDialog):
     def __init__(self, settings, default_archive, tray_available, parent):
         super().__init__(parent)
         self.settings = settings
-        self.setWindowTitle("Feedsmith settings")
+        self.setWindowTitle("DailyNews settings")
         self.setMinimumWidth(510)
         form = QFormLayout(self)
         form.setContentsMargins(24, 24, 24, 20)

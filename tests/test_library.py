@@ -9,10 +9,10 @@ import httpx
 from lxml import html
 from PIL import Image
 
-from feedsmith import network, opml
-from feedsmith.archive import filename, write_pdf
-from feedsmith.content import clean_content, display_body
-from feedsmith.store import Store, matches_filter
+from dailynews import network, opml
+from dailynews.archive import filename, write_pdf
+from dailynews.content import clean_content, display_body
+from dailynews.store import Store, matches_filter
 
 
 SITE = "https://publisher.example"

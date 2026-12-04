@@ -25,7 +25,7 @@ from .content import CleanContent, clean_content, extract_article, parse_html, w
 LOG = logging.getLogger(__name__)
 FEED_MIME = {"application/rss+xml", "application/atom+xml", "application/rdf+xml"}
 FALLBACKS = ("/feed", "/rss.xml", "/index.xml", "/atom.xml", "/rss", "/feed.xml")
-USER_AGENT = "Feedsmith/0.1 (desktop RSS reader)"
+USER_AGENT = "DailyNews/0.1 (desktop RSS reader)"
 MAX_DOCUMENT = 12 * 1024 * 1024
 
 
@@ -95,7 +95,7 @@ def request(client: httpx.Client, url: str, *, headers=None, limit=MAX_DOCUMENT)
                     raise ValueError("The response took too long.")
                 body.extend(chunk)
                 if len(body) > limit:
-                    raise ValueError("The download exceeds Feedsmith’s size limit.")
+                    raise ValueError("The download exceeds DailyNews’s size limit.")
             return Response(
                 str(response.url), response.status_code, bytes(body), response.headers,
                 response.encoding or "utf-8",

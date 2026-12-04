@@ -35,7 +35,7 @@ def stamp_pdf(raw: bytes, article) -> bytes:
     source = article["url"]
     retrieved = datetime.fromtimestamp(article["retrieved"] or article["first_seen"]).date()
     with pymupdf.open(stream=raw, filetype="pdf") as pdf:
-        pdf.set_metadata({"title": article["title"], "subject": source, "creator": "Feedsmith"})
+        pdf.set_metadata({"title": article["title"], "subject": source, "creator": "DailyNews"})
         for page in pdf:
             left, right = 45, page.rect.width - 45
             footer = page.rect.height - 38
@@ -61,7 +61,7 @@ def stamp_pdf(raw: bytes, article) -> bytes:
 def write_pdf(directory: Path, name: str, data: bytes) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     name = Path(name)
-    with tempfile.NamedTemporaryFile(dir=directory, prefix=".feedsmith-", delete=False) as temporary:
+    with tempfile.NamedTemporaryFile(dir=directory, prefix=".dailynews-", delete=False) as temporary:
         pending = Path(temporary.name)
         try:
             temporary.write(data)
