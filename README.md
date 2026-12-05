@@ -88,7 +88,7 @@ Run `python -m unittest discover -s tests -v` from the source directory. The cor
 
 ## Android companion
 
-Install the signed DailyNews APK on Android 11 or newer. For updates with Obtainium, add the GitHub repository as a GitHub source. A private repository requires a GitHub token with read-only Contents access to that repository in Obtainium's settings.
+Install the signed DailyNews APK on Android 11 or newer. For automatic updates, open **Obtainium → Add app**, paste `https://github.com/CallMeBakugo/DailyNews`, and choose **Add**. You can also download the APK from the [DailyNews releases](https://github.com/CallMeBakugo/DailyNews/releases).
 
 1. Install desktop DailyNews 0.2.0 or newer. Open **Settings → Phone sync**, choose the computer's home LAN address and select **Enable phone sync**.
 2. With both devices on the same home network, scan the QR with the phone's camera and open DailyNews. Alternatively, choose **Menu → Pair desktop** on Android and paste the pairing link. Treat the link like a password. Tap **Pair and sync**.
