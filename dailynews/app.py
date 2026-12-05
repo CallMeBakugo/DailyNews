@@ -70,6 +70,8 @@ def main():
         window = MainWindow(store, db_path, settings, archive)
         window.show()
         result = app.exec()
+        if window.phone_server:
+            window.phone_server.stop()
         window.service.stop()
         profile = window.profile
         window.deleteLater()

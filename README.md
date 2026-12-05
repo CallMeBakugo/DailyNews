@@ -7,14 +7,14 @@ DailyNews is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a
 The reader keeps articles available after their feed changes and lets you archive selected articles as PDFs. From the repository root, install the bundled pacman package.
 
 ```sh
-sudo pacman -U ./release/dailynews-0.1.3-1-any.pkg.tar.zst
+sudo pacman -U ./release/dailynews-0.2.0-1-any.pkg.tar.zst
 ```
 
 If you downloaded the package on its own, pass its absolute path to `pacman -U`. Then open **DailyNews** from the application menu or run `dailynews`.
 
 When upgrading from Feedsmith, quit the reader and accept the package replacement when pacman prompts. DailyNews opens your existing Feedsmith library, settings, and PDF archive in place. The old `feedsmith` command also launches DailyNews.
 
-To build from source, place the bundled `dailynews-0.1.3.tar.gz` alongside `PKGBUILD`, then run:
+To build from source, place the bundled `dailynews-0.2.0.tar.gz` alongside `PKGBUILD`, then run:
 
 ```sh
 sudo pacman -S --needed base-devel
@@ -85,3 +85,20 @@ DailyNews honors `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. To back up the library, 
 ## Tests
 
 Run `python -m unittest discover -s tests -v` from the source directory. The core tests use fixtures and in-memory HTTP responses.
+
+## Android companion
+
+Install the signed DailyNews APK on Android 11 or newer. For updates with Obtainium, add the GitHub repository as a GitHub source. A private repository requires a GitHub token with read-only Contents access to that repository in Obtainium's settings.
+
+1. Install desktop DailyNews 0.2.0 or newer. Open **Settings → Phone sync**, choose the computer's home LAN address and select **Enable phone sync**.
+2. With both devices on the same home network, scan the QR with the phone's camera and open DailyNews. Alternatively, choose **Menu → Pair desktop** on Android and paste the pairing link. Treat the link like a password. Tap **Pair and sync**.
+3. Open a story to read its cached text. **Star**, **Mark unread**, and **Save for desktop** work offline. Under **Feeds → Add feed**, enter a direct RSS or Atom URL and an optional keyword filter. You can also share a feed URL to DailyNews from your browser.
+4. Leave the desktop app running, including in the tray. **Menu → Sync now** transfers changes immediately on home Wi-Fi. The phone also checks on launch, on Wi-Fi reconnect while open, and periodically when Android allows background work. The desktop processes the Save list using its existing PDF archive folder. The phone shows pending, queued, retrying, or archived status.
+
+Phone sync is off by default. It uses certificate-pinned HTTPS on port 48736, binds to your selected private IPv4 address, and accepts connections from that subnet. The phone uses a directly connected Wi-Fi route. If your desktop firewall filters inbound connections, allow this port from your home subnet. Select **Disable sync and revoke pairing** to invalidate the link. If the desktop address changes, enable sync on the new address and scan the new code.
+
+The desktop supplies subscription filters and matching stories, with up to 100,000 characters of cached text per story. Opening the original is optional. Read and star changes use the last edit applied to the desktop. The phone retains its outgoing changes until a successful sync, and a retry cannot apply the same action twice.
+
+### Build the APK
+
+Set `ANDROID_HOME` to an Android SDK with platform 36 and build-tools 36.0.0, or set `DAILYNEWS_BUILD_TOOLS` to the build-tools directory. Use JDK 17 or newer. Run `android/build.sh --unsigned /absolute/path/DailyNews.apk` for an unsigned build. For a signed build, set `DAILYNEWS_KEYSTORE` to the release keystore with alias `dailynews`, then omit `--unsigned`.

@@ -173,6 +173,12 @@ class Store:
         ).fetchone()
         return row[0] if row else None
 
+    def subscribe_in_transaction(self, feed_id, keywords):
+        sub_id = self._add_subscription(feed_id, keywords)
+        if sub_id:
+            self._rebuild_subscription(sub_id)
+        return sub_id
+
     def import_subscriptions(self, entries) -> int:
         total = 0
         with self.db:

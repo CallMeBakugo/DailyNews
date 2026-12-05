@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import opml
+from . import mobile, opml, phone_dialog
 from .archive import ArchiveJob
 from .demo import DEMO_URL
 from .dialogs import DiscoverPanel, Preferences, button, icon_from_bytes, label
@@ -43,6 +43,9 @@ class MainWindow(QMainWindow):
         self.service = LibraryService(store, settings, self)
         self.profile = ReaderProfile(db_path, QApplication.instance())
         self.archive_jobs = {}
+        self.db_path = db_path
+        self.phone_server = None
+        mobile.initialize(store.db)
         self.quit_requested = False
         self.close_when_saved = False
         self.expanded = set(settings.value("ui/expanded", [], type=list))
@@ -131,6 +134,14 @@ class MainWindow(QMainWindow):
         else:
             self.render_article()
         self.install_actions()
+        self.phone_timer = QTimer(self, interval=2000)
+        self.phone_timer.timeout.connect(self.process_phone)
+        self.phone_timer.start()
+        if address := settings.value("mobile/address", ""):
+            try:
+                phone_dialog.enable(self, address)
+            except (OSError, ValueError) as error:
+                self.show_status(f"Phone sync · {error}")
 
     def build_chrome(self):
         chrome = QWidget(objectName="chrome")
@@ -159,6 +170,7 @@ class MainWindow(QMainWindow):
         menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(menu_button)
         menu.addAction("Preferences…", self.show_preferences)
+        menu.addAction("Phone sync…", lambda: phone_dialog.phone_dialog(self))
         menu.addSeparator()
         menu.addAction("Import OPML…", self.import_opml)
         menu.addAction("Export OPML…", self.export_opml)
@@ -651,6 +663,20 @@ class MainWindow(QMainWindow):
             self.show_status("Preparing the article for PDF…")
             self.service.prepare_archive(self.article_id)
 
+    def process_phone(self):
+        if self.phone_server and self.phone_server.changed.is_set():
+            self.phone_server.changed.clear()
+            self.library_changed()
+        if self.archive_jobs or self.close_when_saved or self.quit_requested:
+            return
+        row = self.store.db.execute("""
+            SELECT q.article FROM mobile_saves q JOIN articles a ON a.id=q.article
+            WHERE q.retry_after<=unixepoch() AND a.saved_path IS NULL
+            ORDER BY q.retry_after,q.article LIMIT 1""").fetchone()
+        if row:
+            self.archive_jobs[row[0]] = None
+            self.service.prepare_archive(row[0])
+
     def begin_pdf(self, article_id):
         article = self.store.article(article_id)
         folder = self.settings.value("archive/directory", str(self.default_archive))
@@ -666,9 +692,14 @@ class MainWindow(QMainWindow):
     def pdf_done(self, article_id, path, error):
         self.archive_jobs.pop(article_id, None)
         if error:
+            with self.store.db:
+                self.store.db.execute("UPDATE mobile_saves SET retry_after=unixepoch()+300,error=? WHERE article=?",
+                                      (error, article_id))
             self.show_status(f"PDF save failed · {error}")
         else:
             self.store.mark_saved(article_id, Path(path))
+            with self.store.db:
+                self.store.db.execute("DELETE FROM mobile_saves WHERE article=?", (article_id,))
             self.show_status(f"Saved to {path}")
         self.library_changed()
         if self.close_when_saved and not self.archive_jobs:
