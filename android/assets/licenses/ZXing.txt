@@ -1,0 +1,3 @@
+ZXing Core 3.5.4
+Copyright ZXing authors. Licensed under the Apache License, Version 2.0.
+https://github.com/zxing/zxing/tree/zxing-3.5.4

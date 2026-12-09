@@ -41,10 +41,17 @@ final class Sync {
                 throw new IOException("Invalid home network pairing link.");
         }
     }
-    static Network wifi(Context ctx, Peer peer) throws IOException {
+    static void requireHomeWifi(Context ctx, Peer peer) throws IOException {
         ConnectivityManager cm = ctx.getSystemService(ConnectivityManager.class);
         InetAddress target = InetAddress.getByName(peer.host);
+        Network active = cm.getActiveNetwork();
+        NetworkCapabilities current = cm.getNetworkCapabilities(active);
+        if (current == null || !(current.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                                 || current.hasTransport(NetworkCapabilities.TRANSPORT_VPN)))
+            throw new IOException("Connect to your home Wi-Fi before syncing.");
         for (Network net : cm.getAllNetworks()) {
+            if (!current.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && !net.equals(active))
+                continue;
             NetworkCapabilities caps = cm.getNetworkCapabilities(net);
             LinkProperties props = cm.getLinkProperties(net);
             if (caps == null || props == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
@@ -52,7 +59,7 @@ final class Sync {
                 continue;
             for (RouteInfo route : props.getRoutes())
                 if (!route.hasGateway() && !route.isDefaultRoute() && route.matches(target))
-                    return net;
+                    return;
         }
         throw new IOException("Connect to the same Wi-Fi as your desktop.");
     }
@@ -85,9 +92,10 @@ final class Sync {
         ssl.init(null, new TrustManager[] {trust}, null);
         return ssl;
     }
-    static JSONObject post(Network net, Peer peer, SSLContext tls, JSONObject data) throws Exception {
+    static JSONObject post(Context ctx, Peer peer, SSLContext tls, JSONObject data) throws Exception {
+        requireHomeWifi(ctx, peer);
         URL url = new URL("https", peer.host, peer.port, "/sync");
-        HttpsURLConnection conn = (HttpsURLConnection) net.openConnection(url, java.net.Proxy.NO_PROXY);
+        HttpsURLConnection conn = (HttpsURLConnection) url.openConnection(java.net.Proxy.NO_PROXY);
         try {
             conn.setSSLSocketFactory(tls.getSocketFactory());
             // The custom trust manager pins the exact leaf certificate from the QR.
@@ -120,6 +128,11 @@ final class Sync {
                 }
                 return new JSONObject(buffer.toString("UTF-8"));
             }
+        } catch (SSLException e) {
+            throw e;
+        } catch (SocketException | SocketTimeoutException e) {
+            throw new IOException("Cannot reach " + peer.host + ":" + peer.port
+                + ". Check desktop Phone sync, the LAN address, and local-network access in your VPN or firewall.", e);
         } finally {
             conn.disconnect();
         }
@@ -151,9 +164,8 @@ final class Sync {
     static void synchronize(Context ctx, String link) throws Exception {
         Library storage = Library.get(ctx);
         Peer peer = new Peer(link);
-        Network net = wifi(ctx, peer);
         SSLContext ssl = tls(peer);
-        JSONObject info = post(net, peer, ssl, new JSONObject().put("action", "identify"));
+        JSONObject info = post(ctx, peer, ssl, new JSONObject().put("action", "identify"));
         if (info.getInt("version") != 1)
             throw new IOException("Update DailyNews to sync.");
         String library = info.getString("library");
@@ -170,7 +182,7 @@ final class Sync {
         for (int offset = 0; offset < pending.size(); offset += 60) {
             JSONArray batch = new JSONArray();
             for (int i = offset; i < Math.min(offset + 60, pending.size()); i++) batch.put(pending.get(i));
-            JSONObject ack = post(net, peer, ssl,
+            JSONObject ack = post(ctx, peer, ssl,
                 new JSONObject().put("action", "apply").put("library", library).put("operations", batch));
             if (ack.getInt("accepted") != batch.length())
                 throw new IOException("Desktop did not confirm all changes.");
@@ -178,7 +190,7 @@ final class Sync {
         storage.startStage();
         long after = 0;
         while (true) {
-            JSONObject page = post(net, peer, ssl,
+            JSONObject page = post(ctx, peer, ssl,
                 new JSONObject().put("action", "page").put("library", library).put("after", after));
             storage.stage(page);
             if (!page.getBoolean("more"))

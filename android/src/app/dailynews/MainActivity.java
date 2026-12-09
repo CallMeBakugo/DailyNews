@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
         if (!link.isEmpty() && !pairingDialog && !Sync.busy.get()
             && (library.pendingCount() > 0 || System.currentTimeMillis() - lastSync() > 60000)) {
             try {
-                Sync.wifi(this, new Sync.Peer(link));
+                Sync.requireHomeWifi(this, new Sync.Peer(link));
                 sync(link, false);
             } catch (java.io.IOException ignored) {
             }
@@ -535,6 +535,15 @@ public final class MainActivity extends Activity {
                 toast(msg);
         });
     }
+    private static final int SCAN_PAIRING_QR = 451;
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == SCAN_PAIRING_QR) {
+            String link = result == RESULT_OK && data != null ? data.getStringExtra("pair") : null;
+            pair(link == null ? "" : link);
+        }
+    }
     void pair(String suggested) {
         if (pairingDialog)
             return;
@@ -545,12 +554,15 @@ public final class MainActivity extends Activity {
         input.setText(suggested);
         LinearLayout box = column();
         pad(box, 20, 4);
+        Button scan = new Button(this);
+        scan.setText("Scan QR code");
+        box.addView(scan);
         box.addView(input);
         AlertDialog dlg =
             new AlertDialog.Builder(this)
                 .setTitle("Pair desktop")
                 .setMessage("In DailyNews on your computer, open Settings → Phone sync. Enable sync on your "
-                            + "home network, then scan the QR with your camera or paste its link here.")
+                            + "home network. Scan the QR code below that setting, or paste the pairing link here.")
                 .setView(box)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Pair and sync", null)
@@ -558,6 +570,10 @@ public final class MainActivity extends Activity {
         pairingDialog = true;
         dlg.setOnDismissListener(d -> pairingDialog = false);
         dlg.show();
+        scan.setOnClickListener(v -> {
+            dlg.dismiss();
+            startActivityForResult(new Intent(this, ScanActivity.class), SCAN_PAIRING_QR);
+        });
         dlg.getButton(-1).setOnClickListener(v -> {
             String value = input.getText().toString().trim();
             try {
