@@ -124,7 +124,7 @@ class LibraryService(QObject):
                 result = future.result()
             except Exception as error:
                 network.log_failure(url, error)
-                callback(None, str(error) or type(error).__name__)
+                callback(None, network.failure_message(error))
             else:
                 callback(result, "")
 

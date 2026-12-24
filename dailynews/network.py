@@ -79,13 +79,27 @@ def log_failure(url: str, error: Exception):
     LOG.debug("Fetch failed for %s (%s)", host or "unknown", type(error).__name__)
 
 
+class FetchError(ValueError):
+    """A message safe for display and storage, without request details."""
+
+
+def failure_message(error: Exception) -> str:
+    if isinstance(error, FetchError):
+        return str(error)
+    if isinstance(error, httpx.HTTPStatusError):
+        return f"Server returned HTTP {error.response.status_code}."
+    if isinstance(error, httpx.TimeoutException):
+        return "The request timed out."
+    return "Could not retrieve the requested content."
+
+
 def normalized_url(value: str) -> str:
     value = value.strip()
     if "://" not in value and not value.startswith(("http:", "https:")):
         value = f"https://{value}"
     url = web_url(value)
     if not url or urlsplit(url).scheme != "https":
-        raise ValueError("Enter an HTTPS feed or website URL.")
+        raise FetchError("Enter an HTTPS feed or website URL.")
     return str(httpx.URL(urldefrag(url).url))
 
 
@@ -94,13 +108,13 @@ def request(client: httpx.Client, url: str, *, headers=None, limit=MAX_DOCUMENT)
     deadline = time.monotonic() + 22
     for _ in range(8):
         if httpx.URL(url).scheme != "https":
-            raise ValueError("HTTPS required. Review the feed URL and redirects.")
+            raise FetchError("HTTPS required. Review the feed URL and redirects.")
         client.cookies.clear()
         with client.stream("GET", url, headers=headers, follow_redirects=False) as response:
             if response.is_redirect and "location" in response.headers:
                 url = web_url(response.headers["location"], str(response.url))
                 if not url:
-                    raise ValueError("The server redirected to an unsupported URL.")
+                    raise FetchError("The server redirected to an unsupported URL.")
                 if headers and origin(url) != origin(str(response.url)):
                     headers = {k: v for k, v in headers.items()
                                if k.lower() not in ("if-none-match", "if-modified-since")}
@@ -110,15 +124,15 @@ def request(client: httpx.Client, url: str, *, headers=None, limit=MAX_DOCUMENT)
             body = bytearray()
             for chunk in response.iter_bytes():
                 if time.monotonic() > deadline:
-                    raise ValueError("The response took too long.")
+                    raise FetchError("The response took too long.")
                 body.extend(chunk)
                 if len(body) > limit:
-                    raise ValueError("The download exceeds DailyNews’s size limit.")
+                    raise FetchError("The download exceeds DailyNews’s size limit.")
             return Response(
                 str(response.url), response.status_code, bytes(body), response.headers,
                 response.encoding or "utf-8",
             )
-    raise ValueError("The server redirected too many times.")
+    raise FetchError("The server redirected too many times.")
 
 
 def client_for_fetch() -> httpx.Client:
@@ -244,7 +258,7 @@ def discover(value: str) -> list[Feed]:
         candidates = list(pool.map(optional_feed, paths))
     unique = {candidate.url: candidate for candidate in candidates if candidate is not None}
     if not unique and initial_error is not None:
-        raise ValueError(f"Could not reach the site or find a feed. {initial_error}") from initial_error
+        raise FetchError(f"Could not reach the site or find a feed. {failure_message(initial_error)}") from initial_error
     return list(unique.values())
 
 
@@ -260,7 +274,7 @@ def refresh(url: str, etag: str, modified: str) -> Feed | None:
             return None
         feed = parse_feed(response)
     if feed is None:
-        raise ValueError("The server did not return an RSS or Atom feed.")
+        raise FetchError("The server did not return an RSS or Atom feed.")
     # Refresh keeps the original subscription URL, even after a redirect.
     if origin(feed.url) != origin(url):
         return replace(feed, etag="", modified="")
@@ -363,7 +377,7 @@ def fetch_article(url: str, fallback: CleanContent, cached: set[str], *, extract
             if "html" not in response.headers.get("content-type", "").lower() and not (
                 response.body.lstrip().startswith(b"<")
             ):
-                raise ValueError("The source returned a non-HTML document.")
+                raise FetchError("The source returned a non-HTML document.")
             markup = html_body(response)
             candidate = extract_article(markup, response.url)
             if len(candidate.text) >= max(80, len(fallback.text) * 0.8) or (
@@ -374,7 +388,7 @@ def fetch_article(url: str, fallback: CleanContent, cached: set[str], *, extract
                 error = "Full article unavailable. Showing the feed copy."
         except (httpx.HTTPError, ValueError, etree.LxmlError) as failure:
             log_failure(url, failure)
-            error = f"Showing the feed copy. {failure}"
+            error = f"Showing the feed copy. {failure_message(failure)}"
     if not images:
         return ArticleFetch(full_content, (), attempted, error)
     asset_urls = [image for image in (full_content or fallback).images if image not in cached]

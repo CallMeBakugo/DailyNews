@@ -382,7 +382,9 @@ public final class MainActivity extends Activity {
                     meta += "  ·  Unread";
                 if (scope.equals("Save list"))
                     meta += "  ·  " + saveLabel(s(c, "save"));
-                ((TextView) box.getChildAt(0)).setText(meta);
+                TextView detail = (TextView) box.getChildAt(0);
+                detail.setText(meta);
+                detail.setTextColor(n(c, "is_read") == 0 ? GREEN : MUTED);
                 TextView title = (TextView) box.getChildAt(1);
                 title.setText(s(c, "title"));
                 title.setTypeface(Typeface.SERIF, n(c, "is_read") == 0 ? Typeface.BOLD : Typeface.NORMAL);
@@ -491,8 +493,6 @@ public final class MainActivity extends Activity {
                         toast("No browser available.");
                     }
                 }));
-            if (!state.isEmpty())
-                page.addView(text(saveLabel(state), 14, GREEN, false));
             final ScrollView reading = readerScroll;
             int y = readerY;
             reading.post(() -> reading.scrollTo(0, y));

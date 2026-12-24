@@ -51,10 +51,12 @@ def apply(store, operation):
         return
     kind = operation["kind"]
     if kind == "feed":
-        url = normalized_url(operation["url"])
+        # Match the phone's input limit before Unicode expands into percent escapes.
+        raw = operation["url"]
         keywords = operation.get("filter", "")
-        if len(url) > 4096 or not isinstance(keywords, str) or len(keywords) > 512:
+        if not isinstance(raw, str) or len(raw) > 4096 or not isinstance(keywords, str) or len(keywords) > 512:
             raise ValueError("Invalid feed")
+        url = normalized_url(raw)
         db.execute("INSERT OR IGNORE INTO feeds(url,title,site_url,site_key) VALUES(?,?,?,?)",
                    (url, site_key(url), url, site_key(url)))
         feed = db.execute("SELECT id FROM feeds WHERE url=?", (url,)).fetchone()[0]
@@ -86,6 +88,14 @@ def reading_text(markup):
     return "\n\n".join(part for part in paragraphs if part)[:100000]
 
 
+def mobile_title(row):
+    # An OPML title may contain the original link before URL normalization.
+    site = row.pop("site_key")
+    title = row.pop("feed_title")
+    lower = title.lower()
+    return site if "https://" in lower or "http://" in lower else title
+
+
 def exchange(store, request):
     db = store.db
     library = db.execute("SELECT uid FROM mobile_library").fetchone()[0]
@@ -106,7 +116,7 @@ def exchange(store, request):
         raise ValueError("Invalid page")
     after = request["after"]
     items = [dict(row) for row in db.execute("""
-        SELECT a.id, a.title, a.url, COALESCE(NULLIF(f.title,f.url),f.site_key) source,
+        SELECT a.id, a.title, a.url, f.title feed_title, f.site_key,
                COALESCE(a.published,a.first_seen) published,
                substr(COALESCE(NULLIF(a.full_html,''),a.feed_html),1,500000) markup,
                a.is_read, a.starred, CASE WHEN a.saved_path IS NOT NULL THEN 'archived'
@@ -117,14 +127,16 @@ def exchange(store, request):
               OR a.starred OR a.saved_path IS NOT NULL OR q.article IS NOT NULL)
         ORDER BY a.id LIMIT 16""", (after,))]
     for item in items:
+        item["source"] = mobile_title(item)
         item["body"] = reading_text(item.pop("markup"))
     result = {"articles": items, "more": len(items) == 16}
     if after == 0:
         result["feeds"] = [dict(row) for row in db.execute("""
-            SELECT s.id, COALESCE(NULLIF(f.title,f.url),f.site_key) title, f.url, s.filter, s.paused
+            SELECT s.id, f.title feed_title, f.site_key, f.url, s.filter, s.paused
             FROM subscriptions s
             JOIN feeds f ON f.id=s.feed_id ORDER BY f.title COLLATE NOCASE,s.id""")]
         for feed in result["feeds"]:
+            feed["title"] = mobile_title(feed)
             feed["url"] = origin(feed["url"])
     return result
 

@@ -1,6 +1,6 @@
 pkgbase = dailynews
 	pkgdesc = RSS and Atom reader with local PDF archives
-	pkgver = 0.2.0
+	pkgver = 0.3.1
 	pkgrel = 1
 	arch = any
 	license = LicenseRef-DailyNews
@@ -23,10 +23,10 @@ pkgbase = dailynews
 	depends = inter-font
 	depends = otf-crimson
 	optdepends = qt6-wayland: native Wayland plugin if distributed separately from qt6-base
-	provides = feedsmith=0.2.0
+	provides = feedsmith=0.3.1
 	conflicts = feedsmith
 	replaces = feedsmith
-	source = dailynews-0.2.0.tar.gz
-	sha256sums = eb3235ee1b44ac9ed404b054a60c7a9a92bf4438835bbd059e8610717d631ce8
+	source = dailynews-0.3.1.tar.gz
+	sha256sums = 99ca213ea80f90b20f68efd8f5a4087f1730e7d08979710a889fa64d84ea0966
 
 pkgname = dailynews

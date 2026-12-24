@@ -108,6 +108,20 @@ class NetworkTests(TestCase):
                          ["Fetch failed for publisher.example (HTTPStatusError)"] * 2)
         self.assertNotIn("secret", str(logs.output))
 
+    def test_error_messages_hide_urls_in_discovery_refresh_and_article_view(self):
+        url = SITE + "/private?token=secret"
+        with self.mock_client(lambda request: httpx.Response(403)):
+            with self.assertRaises(ValueError) as discovery:
+                network.discover(url)
+            with self.assertRaises(httpx.HTTPStatusError) as refresh:
+                network.refresh(url, "", "")
+            article = network.fetch_article(url, clean_content("", SITE), set(), images=False)
+        for message in (str(discovery.exception), network.failure_message(refresh.exception), article.error):
+            self.assertIn("403", message)
+            self.assertNotIn("private", message)
+            self.assertNotIn("secret", message)
+        self.assertNotIn("secret", network.failure_message(ValueError(url)))
+
     def test_extraction_retains_media_and_removes_active_content(self):
         page = """<html><body><main><article>
         <div class="ad-slot">Sponsored words</div><script>alert("BAD")</script>
@@ -189,6 +203,15 @@ class StoreTests(TestCase):
                 updated.db.execute("UPDATE feeds SET etag='known'")
         with closing(Store(self.folder / "library.sqlite3")) as reopened:
             self.assertEqual(reopened.feed(1)["etag"], "known")
+
+    def test_upgrade_clears_old_request_errors_and_retains_current_validators(self):
+        self.store.add_feed(self.feed, "", 100)
+        with self.store.db:
+            self.store.db.execute("PRAGMA user_version=1")
+            self.store.db.execute("UPDATE feeds SET error='HTTP 403 https://example.org/?token=secret',etag='ok'")
+        with closing(Store(self.folder / "library.sqlite3")) as updated:
+            self.assertNotIn("secret", updated.feed(1)["error"])
+            self.assertEqual(updated.feed(1)["etag"], "ok")
 
     def test_multiple_filters_deduplicate_and_index_article_text(self):
         flock = self.store.add_feed(self.feed, "flock", 100)

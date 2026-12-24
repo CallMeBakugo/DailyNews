@@ -26,7 +26,7 @@ final class Library extends SQLiteOpenHelper {
         return instance;
     }
     private Library(Context ctx) {
-        super(ctx, "library.db", null, 2);
+        super(ctx, "library.db", null, 3);
     }
     @Override
     public void onConfigure(SQLiteDatabase db) {
@@ -50,14 +50,24 @@ final class Library extends SQLiteOpenHelper {
     }
     @Override
     public void onUpgrade(SQLiteDatabase db, int from, int to) {
-        db.delete("stage_feeds", null, null);
+        // Discard incomplete pages and request a fresh snapshot after migration.
+        for (String table : new String[] {"stage_articles", "stage_feeds", "stage_members"})
+            db.delete(table, null, null);
+        db.delete("meta", "name='revision'", null);
+        db.execSQL("UPDATE articles SET source='Subscription' "
+            + "WHERE source LIKE '%https://%' OR source LIKE '%http://%'");
         try (Cursor c = db.rawQuery("SELECT id,url FROM feeds", null)) {
             while (c.moveToNext()) {
                 String origin = origin(c.getString(1));
-                db.execSQL("UPDATE feeds SET title=CASE WHEN title=url THEN ? ELSE title END,url=? WHERE id=?",
+                db.execSQL("UPDATE feeds SET title=CASE WHEN title=url OR title LIKE '%https://%' "
+                    + "OR title LIKE '%http://%' THEN ? ELSE title END,url=? WHERE id=?",
                     new Object[] {origin, origin, c.getLong(0)});
             }
         }
+    }
+    private static String label(String title, String fallback) {
+        String lower = title.toLowerCase(Locale.ROOT);
+        return lower.contains("https://") || lower.contains("http://") ? fallback : title;
     }
     static String origin(String url) {
         try {
@@ -207,7 +217,7 @@ final class Library extends SQLiteOpenHelper {
                 JSONObject f = feeds.getJSONObject(i);
                 String url = f.getString("url"), title = f.getString("title"), origin = origin(url);
                 db.execSQL("INSERT INTO stage_feeds VALUES(?,?,?,?,?)",
-                    new Object[] {f.getLong("id"), title.equals(url) ? origin : title, origin,
+                    new Object[] {f.getLong("id"), label(title, origin), origin,
                         f.getString("filter"), f.getInt("paused")});
             }
             JSONArray items = page.getJSONArray("articles");
@@ -215,7 +225,8 @@ final class Library extends SQLiteOpenHelper {
                 JSONObject a = items.getJSONObject(i);
                 long id = a.getLong("id");
                 db.execSQL("INSERT INTO stage_articles VALUES(?,?,?,?,?,?,?,?,?)",
-                    new Object[] {id, a.getString("title"), a.getString("source"), a.getString("url"),
+                    new Object[] {id, a.getString("title"), label(a.getString("source"), "Subscription"),
+                        a.getString("url"),
                         a.getString("body"), a.getLong("published"), a.getInt("is_read"), a.getInt("starred"),
                         a.getString("save")});
                 if (!a.isNull("subscriptions"))

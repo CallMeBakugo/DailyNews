@@ -5,7 +5,7 @@ from unittest import TestCase
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
-from dailynews import demo, mobile
+from dailynews import demo, mobile, opml
 from dailynews.store import Store
 
 
@@ -63,6 +63,27 @@ class SyncTests(TestCase):
         self.assertNotIn("private", str(page))
         self.assertNotIn("secret", str(page))
         self.assertIn(url, [row["url"] for row in self.store.feeds()])
+
+    def test_private_links_in_feed_and_article_labels_stay_on_desktop(self):
+        path = self.path.with_suffix(".opml")
+        link = "https://NEWS.example:443/private?token=secret"
+        path.write_text(f'<opml><body><outline xmlUrl="{link}" text="{link}"/></body></opml>')
+        self.store.import_subscriptions(opml.read_opml(path))
+        with self.store.db:
+            self.store.db.execute("UPDATE feeds SET title=? WHERE url=?", ("News " + link, demo.DEMO_URL))
+        page = mobile.exchange(self.store, dict(action="page", library=self.library, after=0))
+        self.assertIn("news.example", [feed["title"] for feed in page["feeds"]])
+        self.assertEqual(page["articles"][0]["source"], "feedsmith.invalid")
+        self.assertNotIn("secret", str(page))
+        self.assertIn(link, [row["title"] for row in self.store.feeds()])
+
+    def test_unicode_url_expansion_does_not_block_other_edits(self):
+        url = "https://example.org/" + "語" * 500
+        ops = [self.action("feed", url=url), self.action("star", value=True)]
+        self.assertEqual(self.send(ops)["accepted"], 2)
+        self.assertTrue(self.store.article(self.article)["starred"])
+        with self.assertRaisesRegex(ValueError, "Invalid feed"):
+            self.send([self.action("feed", url="https://example.org/" + "a" * 4096)])
 
     def test_retry_does_not_overwrite_later_desktop_edit(self):
         ops = [self.action("read", value=True), self.action("star", value=True),

@@ -7,14 +7,14 @@ DailyNews is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a
 The reader keeps articles available after their feed changes and lets you archive selected articles as PDFs. From the repository root, install the bundled pacman package.
 
 ```sh
-sudo pacman -U ./release/dailynews-0.2.0-1-any.pkg.tar.zst
+sudo pacman -U ./release/dailynews-0.3.1-1-any.pkg.tar.zst
 ```
 
 If you downloaded the package on its own, pass its absolute path to `pacman -U`. Then open **DailyNews** from the application menu or run `dailynews`.
 
 When upgrading from Feedsmith, quit the reader and accept the package replacement when pacman prompts. DailyNews opens your existing Feedsmith library, settings, and PDF archive in place. The old `feedsmith` command also launches DailyNews.
 
-To build from source, place the bundled `dailynews-0.2.0.tar.gz` alongside `PKGBUILD`, then run:
+To build from source, place the bundled `dailynews-0.3.1.tar.gz` alongside `PKGBUILD`, then run:
 
 ```sh
 sudo pacman -S --needed base-devel
@@ -90,8 +90,8 @@ Run `python -m unittest discover -s tests -v` from the source directory. The cor
 
 Install the signed DailyNews APK on Android 11 or newer. For automatic updates, open **Obtainium → Add app**, paste `https://github.com/CallMeBakugo/DailyNews`, and choose **Add**. You can also download the APK from the [DailyNews releases](https://github.com/CallMeBakugo/DailyNews/releases).
 
-1. Install desktop DailyNews 0.2.0 or newer. Open **Settings → Phone sync**, choose the computer's home LAN address and select **Enable phone sync**.
-2. With both devices on the same home network, open **Menu → Pair desktop → Scan QR code** on Android. Allow camera access and point it at the desktop QR, or paste the pairing link into the same dialog. Treat the link like a password. Tap **Pair and sync**.
+1. For new pairings, install desktop DailyNews 0.3.1 or newer. Earlier bundled desktop packages produce incompatible links. Existing pairings continue to work. Open **Settings → Phone sync**, choose the computer's home LAN address and select **Enable phone sync**.
+2. With both devices on the same home network, open **Menu → Pair desktop → Scan QR code** on Android. Allow camera access and point it at the desktop QR, or paste the pairing link into the same dialog. Keep the desktop dialog open. Its code works once and expires after five minutes. Tap **Pair and sync**.
 3. Open a story to read its cached text. **Star**, **Mark unread**, and **Save for desktop** work offline. Under **Feeds → Add feed**, enter a direct RSS or Atom URL and an optional keyword filter. You can also share a feed URL to DailyNews from your browser.
 4. Leave the desktop app running, including in the tray. **Menu → Sync now** transfers changes immediately on home Wi-Fi. The phone also checks on launch, on Wi-Fi reconnect while open, and periodically when Android allows background work. The desktop processes the Save list using its existing PDF archive folder. The phone shows pending, queued, retrying, or archived status.
 

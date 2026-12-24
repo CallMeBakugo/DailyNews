@@ -100,13 +100,17 @@ class Store:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
-        if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version < 2:
             with self.db:
-                # Older validators may belong to an unrelated redirect target.
-                self.db.execute("UPDATE feeds SET etag='', modified=''")
-                self.db.execute("UPDATE feeds SET error='HTTPS required. Review the feed URL.' "
-                                "WHERE url LIKE 'http://%'")
-                self.db.execute("PRAGMA user_version = 1")
+                self.db.execute("UPDATE feeds SET error='Refresh failed. Try again.' "
+                                "WHERE error LIKE '%https://%' OR error LIKE '%http://%'")
+                if version == 0:
+                    # Older validators may belong to an unrelated redirect target.
+                    self.db.execute("UPDATE feeds SET etag='', modified=''")
+                    self.db.execute("UPDATE feeds SET error='HTTPS required. Review the feed URL.' "
+                                    "WHERE url LIKE 'http://%'")
+                self.db.execute("PRAGMA user_version = 2")
 
     def close(self):
         self.db.close()
