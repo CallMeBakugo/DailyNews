@@ -22,13 +22,23 @@ final class Sync {
     static final class Peer {
         final String host, pin, key;
         final int port;
+        final boolean pairing;
+
+        static void checkCode(String link) throws IOException {
+            if (!new Peer(link).pairing)
+                throw new IOException("Use a one-time code from the updated desktop.");
+        }
+
         Peer(String link) throws IOException {
             Uri u = Uri.parse(link.trim());
             if (!"dailynews".equals(u.getScheme()) || !"pair".equals(u.getHost()))
                 throw new IOException("Paste the pairing link from the desktop.");
             host = u.getQueryParameter("host");
             pin = u.getQueryParameter("pin");
-            key = u.getQueryParameter("key");
+            pairing = u.getQueryParameter("code") != null;
+            if (pairing && u.getQueryParameter("key") != null)
+                throw new IOException("Invalid pairing code.");
+            key = u.getQueryParameter(pairing ? "code" : "key");
             try {
                 port = Integer.parseInt(u.getQueryParameter("port"));
             } catch (RuntimeException e) {
@@ -94,27 +104,28 @@ final class Sync {
     }
     static JSONObject post(Context ctx, Peer peer, SSLContext tls, JSONObject data) throws Exception {
         requireHomeWifi(ctx, peer);
-        URL url = new URL("https", peer.host, peer.port, "/sync");
+        URL url = new URL("https", peer.host, peer.port, peer.pairing ? "/pair" : "/sync");
         HttpsURLConnection conn = (HttpsURLConnection) url.openConnection(java.net.Proxy.NO_PROXY);
         try {
             conn.setSSLSocketFactory(tls.getSocketFactory());
             // The custom trust manager pins the exact leaf certificate from the QR.
             conn.setHostnameVerifier((host, session) -> host.equals(peer.host));
             conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false);
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(20000);
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Authorization", "Bearer " + peer.key);
-            byte[] bytes = data.toString().getBytes(StandardCharsets.UTF_8);
+            byte[] bytes = peer.pairing ? new byte[0] : data.toString().getBytes(StandardCharsets.UTF_8);
             conn.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out = conn.getOutputStream()) {
                 out.write(bytes);
             }
             int status = conn.getResponseCode();
             if (status == 403)
-                throw new IOException("Pairing was revoked. Scan the desktop code again.");
+                throw new IOException("Reopen Phone sync on the desktop and scan a new code.");
             if (status != 200)
                 throw new IOException("Desktop returned HTTP " + status + ". Changes are retained.");
             try (InputStream in = conn.getInputStream();
@@ -165,6 +176,14 @@ final class Sync {
         Library storage = Library.get(ctx);
         Peer peer = new Peer(link);
         SSLContext ssl = tls(peer);
+        boolean pairing = peer.pairing;
+        if (pairing) {
+            String key = post(ctx, peer, ssl, new JSONObject()).getString("key");
+            link = new Uri.Builder().scheme("dailynews").authority("pair")
+                .appendQueryParameter("host", peer.host).appendQueryParameter("port", Integer.toString(peer.port))
+                .appendQueryParameter("pin", peer.pin).appendQueryParameter("key", key).build().toString();
+            peer = new Peer(link);
+        }
         JSONObject info = post(ctx, peer, ssl, new JSONObject().put("action", "identify"));
         if (info.getInt("version") != 1)
             throw new IOException("Update DailyNews to sync.");
@@ -172,10 +191,14 @@ final class Sync {
         String previous = storage.meta("library");
         if (!previous.isEmpty() && !previous.equals(library))
             throw new IOException("This phone is paired with a different library.");
+        if (pairing)
+            storage.savePairing(library, link);
         List<JSONObject> pending = storage.pending();
+        // Keep legacy HTTP entries for review without blocking unrelated edits.
+        pending.removeIf(op -> "feed".equals(op.optString("kind"))
+            && !"https".equalsIgnoreCase(Uri.parse(op.optString("url")).getScheme()));
         String revision = info.optString("revision", "");
-        if (pending.isEmpty() && !revision.isEmpty() && revision.equals(storage.meta("revision"))
-            && link.equals(storage.meta("pairing"))) {
+        if (!pairing && pending.isEmpty() && !revision.isEmpty() && revision.equals(storage.meta("revision"))) {
             storage.setMeta("last", Long.toString(System.currentTimeMillis()));
             return;
         }
@@ -186,6 +209,7 @@ final class Sync {
                 new JSONObject().put("action", "apply").put("library", library).put("operations", batch));
             if (ack.getInt("accepted") != batch.length())
                 throw new IOException("Desktop did not confirm all changes.");
+            storage.acknowledgeFeeds(batch);
         }
         storage.startStage();
         long after = 0;
@@ -201,6 +225,6 @@ final class Sync {
                 throw new IOException("Invalid desktop page.");
             after = next;
         }
-        storage.finish(pending, library, link, revision);
+        storage.finish(pending, library, revision);
     }
 }

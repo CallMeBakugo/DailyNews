@@ -155,7 +155,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
                             0, 0, width, height, false);
                     try {
                         String text = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(y))).getText();
-                        new Sync.Peer(text);
+                        Sync.Peer.checkCode(text);
                         link = text;
                     } catch (ReaderException noCodeYet) {
                         // Keep scanning.

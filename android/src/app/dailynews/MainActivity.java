@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     boolean pairingDialog;
     final Handler handler = new Handler(Looper.getMainLooper());
     final Runnable onWifi = () -> {
-        String link = library.meta("pairing");
+        String link = library.pairing();
         if (!link.isEmpty() && !pairingDialog && !Sync.busy.get()
             && (library.pendingCount() > 0 || System.currentTimeMillis() - lastSync() > 60000)) {
             try {
@@ -83,8 +83,6 @@ public final class MainActivity extends Activity {
         handleIntent(intent);
     }
     void handleIntent(Intent intent) {
-        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null)
-            pair(intent.getDataString());
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
             String value = intent.getStringExtra(Intent.EXTRA_TEXT);
             if (value != null)
@@ -94,7 +92,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        String link = library.meta("pairing");
+        String link = library.pairing();
         if (!link.isEmpty()) {
             SyncJob.schedule(this);
             long now = System.currentTimeMillis();
@@ -276,7 +274,7 @@ public final class MainActivity extends Activity {
         menu.setOnMenuItemClickListener(i -> {
             switch (i.getTitle().toString()) {
                 case "Sync now":
-                    String link = library.meta("pairing");
+                    String link = library.pairing();
                     if (link.isEmpty())
                         pair("");
                     else
@@ -346,7 +344,7 @@ public final class MainActivity extends Activity {
         Cursor stories = library.articles(scope, feed);
         if (stories.getCount() == 0) {
             stories.close();
-            if (library.meta("pairing").isEmpty())
+            if (library.pairing().isEmpty())
                 empty("Read your desktop library",
                     "Pair once on home Wi-Fi to bring articles here for offline reading.", "Pair desktop",
                     () -> pair(""));
@@ -412,7 +410,12 @@ public final class MainActivity extends Activity {
         try {
             for (JSONObject op : library.pending())
                 if (op.getString("kind").equals("feed")) {
-                    TextView queued = text("Pending · " + op.getString("url"), 15, GREEN, false);
+                    String origin = Library.origin(op.getString("url"));
+                    boolean review = !origin.startsWith("https://");
+                    TextView queued = text((review ? "Tap to enter an HTTPS URL · " : "Pending · ") + origin,
+                        15, GREEN, false);
+                    if (review)
+                        queued.setOnClickListener(v -> addFeed("", op));
                     pad(queued, 18, 10);
                     content.addView(queued);
                 }
@@ -577,7 +580,7 @@ public final class MainActivity extends Activity {
         dlg.getButton(-1).setOnClickListener(v -> {
             String value = input.getText().toString().trim();
             try {
-                new Sync.Peer(value);
+                Sync.Peer.checkCode(value);
             } catch (Exception e) {
                 input.setError(e.getMessage());
                 return;
@@ -587,6 +590,9 @@ public final class MainActivity extends Activity {
         });
     }
     void addFeed(String initial) {
+        addFeed(initial, null);
+    }
+    void addFeed(String initial, JSONObject replace) {
         LinearLayout box = column();
         pad(box, 20, 5);
         EditText url = new EditText(this);
@@ -598,6 +604,8 @@ public final class MainActivity extends Activity {
         EditText filter = new EditText(this);
         filter.setSingleLine();
         filter.setHint("Keyword filter (optional)");
+        if (replace != null)
+            filter.setText(replace.optString("filter"));
         box.addView(filter);
         AlertDialog dlg = new AlertDialog.Builder(this)
                               .setTitle("Add feed")
@@ -611,12 +619,12 @@ public final class MainActivity extends Activity {
             String raw = url.getText().toString().trim(), terms = filter.getText().toString().trim();
             try {
                 java.net.URI uri = new java.net.URI(raw);
-                if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                if (!"https".equalsIgnoreCase(uri.getScheme())
                     || uri.getHost() == null || uri.getUserInfo() != null || uri.getPort() > 65535
                     || raw.length() > 4096)
                     throw new Exception();
             } catch (Exception e) {
-                url.setError("Enter a full HTTP or HTTPS feed URL.");
+                url.setError("Enter a full HTTPS feed URL.");
                 return;
             }
             if (terms.length() > 512) {
@@ -624,7 +632,8 @@ public final class MainActivity extends Activity {
                 return;
             }
             try {
-                library.enqueue(new JSONObject().put("kind", "feed").put("url", raw).put("filter", terms));
+                library.enqueue(new JSONObject().put("kind", "feed").put("url", raw).put("filter", terms),
+                    replace == null ? null : replace.getString("uid"));
             } catch (JSONException e) {
                 throw new IllegalStateException(e);
             }

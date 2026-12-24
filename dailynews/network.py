@@ -2,7 +2,7 @@
 
 from calendar import timegm
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from html import escape, unescape
 from io import BytesIO
@@ -66,13 +66,26 @@ class ArticleFetch:
     error: str = ""
 
 
+def origin(url: str) -> str:
+    parsed = httpx.URL(url)
+    return f"{parsed.scheme}://{parsed.netloc.decode('ascii')}"
+
+
+def log_failure(url: str, error: Exception):
+    try:
+        host = urlsplit(url).hostname
+    except ValueError:
+        host = None
+    LOG.debug("Fetch failed for %s (%s)", host or "unknown", type(error).__name__)
+
+
 def normalized_url(value: str) -> str:
     value = value.strip()
     if "://" not in value and not value.startswith(("http:", "https:")):
         value = f"https://{value}"
     url = web_url(value)
-    if not url:
-        raise ValueError("Enter an HTTP or HTTPS feed or website URL.")
+    if not url or urlsplit(url).scheme != "https":
+        raise ValueError("Enter an HTTPS feed or website URL.")
     return str(httpx.URL(urldefrag(url).url))
 
 
@@ -80,12 +93,17 @@ def request(client: httpx.Client, url: str, *, headers=None, limit=MAX_DOCUMENT)
     # Follow only web redirects and avoid carrying cookies from one request to the next.
     deadline = time.monotonic() + 22
     for _ in range(8):
+        if httpx.URL(url).scheme != "https":
+            raise ValueError("HTTPS required. Review the feed URL and redirects.")
         client.cookies.clear()
-        with client.stream("GET", url, headers=headers) as response:
+        with client.stream("GET", url, headers=headers, follow_redirects=False) as response:
             if response.is_redirect and "location" in response.headers:
                 url = web_url(response.headers["location"], str(response.url))
                 if not url:
                     raise ValueError("The server redirected to an unsupported URL.")
+                if headers and origin(url) != origin(str(response.url)):
+                    headers = {k: v for k, v in headers.items()
+                               if k.lower() not in ("if-none-match", "if-modified-since")}
                 continue
             if response.status_code != 304:
                 response.raise_for_status()
@@ -243,6 +261,9 @@ def refresh(url: str, etag: str, modified: str) -> Feed | None:
         feed = parse_feed(response)
     if feed is None:
         raise ValueError("The server did not return an RSS or Atom feed.")
+    # Refresh keeps the original subscription URL, even after a redirect.
+    if origin(feed.url) != origin(url):
+        return replace(feed, etag="", modified="")
     return feed
 
 
@@ -326,8 +347,8 @@ def fetch_icon(site_url: str, preferred_url: str):
                     icon = fetch_asset(url, icon=True)
                     if icon:
                         return icon
-    except (httpx.HTTPError, ValueError, etree.LxmlError):
-        LOG.debug("Unable to resolve favicon for %s", site_url, exc_info=True)
+    except (httpx.HTTPError, ValueError, etree.LxmlError) as error:
+        log_failure(site_url, error)
     return None
 
 
@@ -352,7 +373,7 @@ def fetch_article(url: str, fallback: CleanContent, cached: set[str], *, extract
             else:
                 error = "Full article unavailable. Showing the feed copy."
         except (httpx.HTTPError, ValueError, etree.LxmlError) as failure:
-            LOG.debug("Unable to extract %s", url, exc_info=True)
+            log_failure(url, failure)
             error = f"Showing the feed copy. {failure}"
     if not images:
         return ArticleFetch(full_content, (), attempted, error)
