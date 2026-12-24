@@ -105,8 +105,9 @@ def exchange(store, request):
     if mode != "page" or type(request.get("after")) is not int or request["after"] < 0:
         raise ValueError("Invalid page")
     after = request["after"]
+    # OPML labels can contain the original URL even after the feed URL is normalized.
     items = [dict(row) for row in db.execute("""
-        SELECT a.id, a.title, a.url, COALESCE(NULLIF(f.title,f.url),f.site_key) source,
+        SELECT a.id, a.title, a.url, CASE WHEN instr(f.title,'://') THEN f.site_key ELSE f.title END source,
                COALESCE(a.published,a.first_seen) published,
                substr(COALESCE(NULLIF(a.full_html,''),a.feed_html),1,500000) markup,
                a.is_read, a.starred, CASE WHEN a.saved_path IS NOT NULL THEN 'archived'
@@ -121,7 +122,8 @@ def exchange(store, request):
     result = {"articles": items, "more": len(items) == 16}
     if after == 0:
         result["feeds"] = [dict(row) for row in db.execute("""
-            SELECT s.id, COALESCE(NULLIF(f.title,f.url),f.site_key) title, f.url, s.filter, s.paused
+            SELECT s.id, CASE WHEN instr(f.title,'://') THEN f.site_key ELSE f.title END title,
+                   f.url, s.filter, s.paused
             FROM subscriptions s
             JOIN feeds f ON f.id=s.feed_id ORDER BY f.title COLLATE NOCASE,s.id""")]
         for feed in result["feeds"]:

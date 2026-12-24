@@ -1,5 +1,5 @@
 pkgname=dailynews
-pkgver=0.2.0
+pkgver=0.3.1
 pkgrel=1
 pkgdesc='RSS and Atom reader with local PDF archives'
 arch=('any')
@@ -12,8 +12,8 @@ depends=('python' 'pyside6' 'qt6-webengine' 'qt6-svg' 'python-feedparser' 'pytho
          'python-cryptography' 'qrencode' 'inter-font' 'otf-crimson')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 optdepends=('qt6-wayland: native Wayland plugin if distributed separately from qt6-base')
-source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('eb3235ee1b44ac9ed404b054a60c7a9a92bf4438835bbd059e8610717d631ce8')
+source=("$pkgname-$pkgver.tar")
+sha256sums=('a31af4af2f115f6ea51c3864b000dad3205f5ca1d76c5894240e80ae9c11ca34')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"

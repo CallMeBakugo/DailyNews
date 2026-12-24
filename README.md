@@ -4,26 +4,22 @@ DailyNews is a native RSS and Atom reader for CachyOS and Arch Linux. It keeps a
 
 ## Install on CachyOS or Arch Linux
 
-The reader keeps articles available after their feed changes and lets you archive selected articles as PDFs. From the repository root, install the bundled pacman package.
-
-```sh
-sudo pacman -U ./release/dailynews-0.2.0-1-any.pkg.tar.zst
-```
-
-If you downloaded the package on its own, pass its absolute path to `pacman -U`. Then open **DailyNews** from the application menu or run `dailynews`.
-
-When upgrading from Feedsmith, quit the reader and accept the package replacement when pacman prompts. DailyNews opens your existing Feedsmith library, settings, and PDF archive in place. The old `feedsmith` command also launches DailyNews.
-
-To build from source, place the bundled `dailynews-0.2.0.tar.gz` alongside `PKGBUILD`, then run:
+Build the desktop package from this Git checkout. The older bundled 0.2.0 package and source archive expose a reusable pairing key and cannot pair a new Android reader. Quit DailyNews before upgrading.
 
 ```sh
 sudo pacman -S --needed base-devel
+git -c tar.umask=0002 archive --format=tar --mtime=2000-01-01T00:00:00Z --prefix=dailynews-0.3.1/ 'HEAD^{tree}' \
+  dailynews tests packaging LICENSE README.md sample.opml pyproject.toml > dailynews-0.3.1.tar
 makepkg -si
 ```
 
+Open **DailyNews** from the application menu or run `dailynews`.
+
+When upgrading from Feedsmith, quit the reader and accept the package replacement when pacman prompts. DailyNews opens your existing Feedsmith library, settings, and PDF archive in place. The old `feedsmith` command also launches DailyNews.
+
 Qt selects the display backend for the current session. Use `QT_QPA_PLATFORM=wayland dailynews` to select Wayland explicitly or `QT_QPA_PLATFORM=xcb dailynews` to select X11. The Wayland Qt platform plugin must be present. The article pane uses software rendering by default for consistent behavior across both backends. The package uses the native Qt and Python packages from the distribution.
 
-The recipe and `.SRCINFO` are included for AUR publication. The package is distributed locally with this release. To make `paru -S dailynews` available publicly, publish the source archive at a stable HTTPS URL, update the recipe's `url` and `source`, regenerate `.SRCINFO` using `makepkg --printsrcinfo`, and publish the recipe to the AUR.
+The recipe and `.SRCINFO` are included for AUR publication. To make `paru -S dailynews` available publicly, publish the source archive at a stable HTTPS URL, update the recipe's `url` and `source`, regenerate `.SRCINFO` using `makepkg --printsrcinfo`, and publish the recipe to the AUR.
 
 For Python development outside the distro package, use Python 3.12 or newer and a virtual environment:
 
@@ -90,8 +86,8 @@ Run `python -m unittest discover -s tests -v` from the source directory. The cor
 
 Install the signed DailyNews APK on Android 11 or newer. For automatic updates, open **Obtainium → Add app**, paste `https://github.com/CallMeBakugo/DailyNews`, and choose **Add**. You can also download the APK from the [DailyNews releases](https://github.com/CallMeBakugo/DailyNews/releases).
 
-1. Install desktop DailyNews 0.2.0 or newer. Open **Settings → Phone sync**, choose the computer's home LAN address and select **Enable phone sync**.
-2. With both devices on the same home network, open **Menu → Pair desktop → Scan QR code** on Android. Allow camera access and point it at the desktop QR, or paste the pairing link into the same dialog. Treat the link like a password. Tap **Pair and sync**.
+1. Install desktop DailyNews 0.3.1 or newer. Open **Settings → Phone sync**. If you previously shared a reusable link, choose **Disable sync and revoke pairing** first and pair your phones again. Choose the computer's home LAN address and select **Enable phone sync**.
+2. Keep the desktop dialog open. With both devices on the same home network, open **Menu → Pair desktop → Scan QR code** on Android. Allow camera access and point it at the desktop QR, or paste the pairing link into the same dialog. Tap **Pair and sync**. The code works once for five minutes. Reopen Phone sync to get a new one.
 3. Open a story to read its cached text. **Star**, **Mark unread**, and **Save for desktop** work offline. Under **Feeds → Add feed**, enter a direct RSS or Atom URL and an optional keyword filter. You can also share a feed URL to DailyNews from your browser.
 4. Leave the desktop app running, including in the tray. **Menu → Sync now** transfers changes immediately on home Wi-Fi. The phone also checks on launch, on Wi-Fi reconnect while open, and periodically when Android allows background work. The desktop processes the Save list using its existing PDF archive folder. The phone shows pending, queued, retrying, or archived status.
 

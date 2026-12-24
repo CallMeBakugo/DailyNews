@@ -5,7 +5,7 @@ from unittest import TestCase
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
-from dailynews import demo, mobile
+from dailynews import demo, mobile, opml
 from dailynews.store import Store
 
 
@@ -63,6 +63,22 @@ class SyncTests(TestCase):
         self.assertNotIn("private", str(page))
         self.assertNotIn("secret", str(page))
         self.assertIn(url, [row["url"] for row in self.store.feeds()])
+
+    def test_imported_url_labels_never_reach_feed_or_article_metadata(self):
+        url = "https://News.example.org:443/private?token=fixture"
+        path = self.path.with_suffix(".opml")
+        path.write_text(f'<opml><body><outline xmlUrl="{url}" text="{url}"/></body></opml>')
+        self.store.import_subscriptions(opml.read_opml(path))
+        # A cached article can still refer to this feed while it has the OPML label.
+        with self.store.db:
+            self.store.db.execute("UPDATE articles SET feed_id=(SELECT id FROM feeds WHERE title=?) "
+                                  "WHERE id=?", (url, self.article))
+        page = mobile.exchange(self.store, dict(action="page", library=self.library, after=0))
+        self.assertNotIn("fixture", str(page))
+        self.assertIn("DailyNews Journal", [feed["title"] for feed in page["feeds"]])
+        self.assertIn("news.example.org", [feed["title"] for feed in page["feeds"]])
+        self.assertEqual(next(a["source"] for a in page["articles"] if a["id"] == self.article),
+                         "news.example.org")
 
     def test_retry_does_not_overwrite_later_desktop_edit(self):
         ops = [self.action("read", value=True), self.action("star", value=True),

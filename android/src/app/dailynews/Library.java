@@ -26,7 +26,7 @@ final class Library extends SQLiteOpenHelper {
         return instance;
     }
     private Library(Context ctx) {
-        super(ctx, "library.db", null, 2);
+        super(ctx, "library.db", null, 3);
     }
     @Override
     public void onConfigure(SQLiteDatabase db) {
@@ -50,11 +50,15 @@ final class Library extends SQLiteOpenHelper {
     }
     @Override
     public void onUpgrade(SQLiteDatabase db, int from, int to) {
-        db.delete("stage_feeds", null, null);
+        // Drop interrupted sync pages and scrub URL labels cached by older readers.
+        for (String table : new String[] {"stage_feeds", "stage_articles", "stage_members"})
+            db.delete(table, null, null);
+        db.execSQL("UPDATE articles SET source='Feed' WHERE instr(source,'://')>0");
+        db.delete("meta", "name='revision'", null);
         try (Cursor c = db.rawQuery("SELECT id,url FROM feeds", null)) {
             while (c.moveToNext()) {
                 String origin = origin(c.getString(1));
-                db.execSQL("UPDATE feeds SET title=CASE WHEN title=url THEN ? ELSE title END,url=? WHERE id=?",
+                db.execSQL("UPDATE feeds SET title=CASE WHEN instr(title,'://') THEN ? ELSE title END,url=? WHERE id=?",
                     new Object[] {origin, origin, c.getLong(0)});
             }
         }
@@ -207,15 +211,16 @@ final class Library extends SQLiteOpenHelper {
                 JSONObject f = feeds.getJSONObject(i);
                 String url = f.getString("url"), title = f.getString("title"), origin = origin(url);
                 db.execSQL("INSERT INTO stage_feeds VALUES(?,?,?,?,?)",
-                    new Object[] {f.getLong("id"), title.equals(url) ? origin : title, origin,
+                    new Object[] {f.getLong("id"), title.contains("://") ? origin : title, origin,
                         f.getString("filter"), f.getInt("paused")});
             }
             JSONArray items = page.getJSONArray("articles");
             for (int i = 0; i < items.length(); i++) {
                 JSONObject a = items.getJSONObject(i);
                 long id = a.getLong("id");
+                String source = a.getString("source");
                 db.execSQL("INSERT INTO stage_articles VALUES(?,?,?,?,?,?,?,?,?)",
-                    new Object[] {id, a.getString("title"), a.getString("source"), a.getString("url"),
+                    new Object[] {id, a.getString("title"), source.contains("://") ? "Feed" : source, a.getString("url"),
                         a.getString("body"), a.getLong("published"), a.getInt("is_read"), a.getInt("starred"),
                         a.getString("save")});
                 if (!a.isNull("subscriptions"))
