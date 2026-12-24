@@ -13,6 +13,7 @@ from socketserver import ThreadingMixIn
 import sqlite3
 import ssl
 import threading
+import time
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
@@ -22,7 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from .content import parse_html
-from .network import normalized_url
+from .network import normalized_url, origin
 from .store import Store, site_key
 
 PORT = 48736
@@ -105,7 +106,8 @@ def exchange(store, request):
         raise ValueError("Invalid page")
     after = request["after"]
     items = [dict(row) for row in db.execute("""
-        SELECT a.id, a.title, a.url, f.title source, COALESCE(a.published,a.first_seen) published,
+        SELECT a.id, a.title, a.url, COALESCE(NULLIF(f.title,f.url),f.site_key) source,
+               COALESCE(a.published,a.first_seen) published,
                substr(COALESCE(NULLIF(a.full_html,''),a.feed_html),1,500000) markup,
                a.is_read, a.starred, CASE WHEN a.saved_path IS NOT NULL THEN 'archived'
                  WHEN q.error<>'' THEN 'retrying' WHEN q.article IS NOT NULL THEN 'queued' ELSE '' END save,
@@ -119,8 +121,11 @@ def exchange(store, request):
     result = {"articles": items, "more": len(items) == 16}
     if after == 0:
         result["feeds"] = [dict(row) for row in db.execute("""
-            SELECT s.id, f.title, f.url, s.filter, s.paused FROM subscriptions s
+            SELECT s.id, COALESCE(NULLIF(f.title,f.url),f.site_key) title, f.url, s.filter, s.paused
+            FROM subscriptions s
             JOIN feeds f ON f.id=s.feed_id ORDER BY f.title COLLATE NOCASE,s.id""")]
+        for feed in result["feeds"]:
+            feed["url"] = origin(feed["url"])
     return result
 
 
@@ -158,8 +163,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        if self.path != "/sync" or not secrets.compare_digest(
-                self.headers.get("Authorization", "").encode(), ("Bearer " + self.server.token).encode()):
+        auth = self.headers.get("Authorization", "").encode()
+        if self.path == "/pair":
+            if not self.server.consume_code(auth):
+                self.send_error(403)
+                return
+            self.send_json({"key": self.server.token})
+            return
+        if self.path != "/sync" or not secrets.compare_digest(auth, ("Bearer " + self.server.token).encode()):
             self.send_error(403)
             return
         try:
@@ -173,14 +184,18 @@ class Handler(BaseHTTPRequestHandler):
                 response["revision"] = self.server.revision()
             if request["action"] == "apply":
                 self.server.changed.set()
-            body = json.dumps(response, ensure_ascii=False).encode()
         except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
             self.send_error(400)
             return
         except sqlite3.Error:
             self.send_error(503)
             return
+        self.send_json(response)
+
+    def send_json(self, response):
+        body = json.dumps(response, ensure_ascii=False).encode()
         self.send_response(200)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
         if len(body) > 2048 and "gzip" in self.headers.get("Accept-Encoding", ""):
             body = gzip.compress(body, compresslevel=2)
@@ -205,6 +220,8 @@ class LanServer(ThreadingMixIn, HTTPServer):
         super().__init__((address, port), Handler)
         self.epoch = uuid4().hex
         self.revision_lock = threading.Lock()
+        self.pairing_lock = threading.Lock()
+        self.code = None
         self.monitor = sqlite3.connect(path, check_same_thread=False)
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -228,9 +245,25 @@ class LanServer(ThreadingMixIn, HTTPServer):
 
     def pairing_link(self):
         host, port = self.server_address
-        return "dailynews://pair?" + urlencode(dict(host=host, port=port, pin=self.pin, key=self.token))
+        with self.pairing_lock:
+            self.code = secrets.token_urlsafe(32)
+            self.expires = time.monotonic() + 300
+            return "dailynews://pair?" + urlencode(dict(host=host, port=port, pin=self.pin, code=self.code))
+
+    def consume_code(self, auth):
+        with self.pairing_lock:
+            if (not self.code or time.monotonic() >= self.expires
+                    or not secrets.compare_digest(auth, ("Bearer " + self.code).encode())):
+                return False
+            self.code = None
+            return True
+
+    def cancel_pairing(self):
+        with self.pairing_lock:
+            self.code = None
 
     def stop(self):
+        self.cancel_pairing()
         self.shutdown()
         self.server_close()
         with self.revision_lock:

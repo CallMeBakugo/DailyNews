@@ -33,7 +33,10 @@ def main():
     parser.add_argument("--version", action="version", version=f"DailyNews {__version__}")
     parser.add_argument("--debug", action="store_true", help="Log background operations to the terminal")
     options = parser.parse_args()
-    logging.basicConfig(level=logging.DEBUG if options.debug else logging.WARNING)
+    logging.basicConfig(level=logging.WARNING)
+    logging.getLogger("dailynews").setLevel(logging.DEBUG if options.debug else logging.WARNING)
+    for client in ("httpx", "httpcore"):
+        logging.getLogger(client).setLevel(logging.WARNING)
     # A reading pane needs no GPU compositing. Software rendering also avoids
     # sharing Chromium textures across Qt's Wayland and X11 backends.
     os.environ.setdefault("QT_QUICK_BACKEND", "software")

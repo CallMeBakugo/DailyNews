@@ -124,7 +124,7 @@ class ReaderRequests(QWebEngineUrlRequestInterceptor):
         url = request.requestUrl()
         if url.scheme() == "feedsmith" and url.host() == "library":
             return
-        if (url.scheme() in ("https", "http") and request.resourceType()
+        if (url.scheme() == "https" and request.resourceType()
                 == QWebEngineUrlRequestInfo.ResourceType.ResourceTypeMedia):
             return
         request.block(True)
@@ -173,7 +173,7 @@ def format_date(timestamp, *, short=False) -> str:
 def document(headline: str, body: str, *, dark: bool, font_size: int, online=True) -> str:
     theme = DARK if dark else LIGHT
     colors = ";".join(f"--{name}:{value}" for name, value in theme.items())
-    media = "https: http:" if online else "'none'"
+    media = "https:" if online else "'none'"
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy"

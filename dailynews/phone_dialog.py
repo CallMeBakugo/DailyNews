@@ -38,7 +38,9 @@ def phone_dialog(window):
     dialog = QDialog(window)
     dialog.setWindowTitle("Phone sync")
     layout = QVBoxLayout(dialog)
-    help_text = QLabel("Choose the desktop address on your home network. On your phone, scan the pairing QR with your camera, or paste the link in DailyNews.")
+    help_text = QLabel("In DailyNews on your phone, scan the QR code or paste the link. "
+                       "Keep this window open. The code works once for five minutes. "
+                       "Reopen Phone sync for a new code.")
     help_text.setWordWrap(True)
     layout.addWidget(help_text)
     addresses = QComboBox()
@@ -90,3 +92,5 @@ def phone_dialog(window):
     refresh()
     dialog.resize(460, dialog.sizeHint().height())
     dialog.exec()
+    if window.phone_server:
+        window.phone_server.cancel_pairing()

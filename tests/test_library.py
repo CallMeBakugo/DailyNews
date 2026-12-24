@@ -1,3 +1,4 @@
+from contextlib import closing
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
@@ -67,6 +68,46 @@ class NetworkTests(TestCase):
         with self.mock_client(server):
             self.assertIsNone(network.refresh(SITE + "/rss", '"feed-rev"', "Wed, 13 May 2026 11:22:33 GMT"))
 
+    def test_http_entry_and_downgrade_never_reach_transport(self):
+        seen = []
+
+        def server(request):
+            seen.append(str(request.url))
+            return httpx.Response(302, headers={"Location": "http://publisher.example/private"})
+
+        with self.mock_client(server):
+            with self.assertRaisesRegex(ValueError, "HTTPS"):
+                network.discover("http://publisher.example/rss")
+            for url in ("http://publisher.example/rss", SITE):
+                with self.assertRaisesRegex(ValueError, "HTTPS"):
+                    network.refresh(url, "", "")
+        self.assertEqual(seen, [SITE])
+
+    def test_redirects_scope_validators_to_the_subscription_origin(self):
+        def server(request):
+            if request.url.path == "/end":
+                self.assertNotIn("if-none-match", request.headers)
+                self.assertNotIn("if-modified-since", request.headers)
+                return httpx.Response(200, text=RSS, headers={"ETag": "other", "Last-Modified": "other"})
+            self.assertEqual(request.headers["if-none-match"], "private")
+            self.assertEqual(request.headers["if-modified-since"], "date")
+            location = "/same" if request.url.path == "/rss" else target
+            return httpx.Response(302, headers={"Location": location})
+
+        for target in ("https://other.example/end", SITE + ":8443/end"):
+            with self.mock_client(server):
+                feed = network.refresh(SITE + "/rss", "private", "date")
+            self.assertEqual((feed.etag, feed.modified), ("", ""))
+
+    def test_fetch_log_excludes_private_path_query_and_exception_text(self):
+        url = SITE + "/private?token=secret"
+        with self.mock_client(lambda request: httpx.Response(403)), self.assertLogs(network.LOG, "DEBUG") as logs:
+            network.fetch_icon(url, "")
+            network.fetch_article(url, clean_content("", SITE), set(), images=False)
+        self.assertEqual([record.getMessage() for record in logs.records],
+                         ["Fetch failed for publisher.example (HTTPStatusError)"] * 2)
+        self.assertNotIn("secret", str(logs.output))
+
     def test_extraction_retains_media_and_removes_active_content(self):
         page = """<html><body><main><article>
         <div class="ad-slot">Sponsored words</div><script>alert("BAD")</script>
@@ -133,6 +174,21 @@ class StoreTests(TestCase):
         self.feed = network.parse_feed(network.Response(
             SITE + "/rss", 200, RSS.encode(), httpx.Headers({"content-type": "application/rss+xml"}), "utf-8"
         ))
+
+    def test_upgrade_flags_http_and_discards_only_legacy_validators(self):
+        db = self.store.db
+        with db:
+            db.execute("PRAGMA user_version=0")
+            db.execute("""INSERT INTO feeds(url,title,site_url,site_key,etag,modified)
+                          VALUES('http://old.example/rss','Old','','','unknown','date')""")
+        with closing(Store(self.folder / "library.sqlite3")) as updated:
+            row = updated.feed(1)
+            self.assertIn("HTTPS", row["error"])
+            self.assertEqual((row["etag"], row["modified"]), ("", ""))
+            with updated.db:
+                updated.db.execute("UPDATE feeds SET etag='known'")
+        with closing(Store(self.folder / "library.sqlite3")) as reopened:
+            self.assertEqual(reopened.feed(1)["etag"], "known")
 
     def test_multiple_filters_deduplicate_and_index_article_text(self):
         flock = self.store.add_feed(self.feed, "flock", 100)

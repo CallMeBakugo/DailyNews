@@ -4,7 +4,18 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
 import java.util.*;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import org.json.*;
 
 final class Library extends SQLiteOpenHelper {
@@ -15,7 +26,13 @@ final class Library extends SQLiteOpenHelper {
         return instance;
     }
     private Library(Context ctx) {
-        super(ctx, "library.db", null, 1);
+        super(ctx, "library.db", null, 2);
+    }
+    @Override
+    public void onConfigure(SQLiteDatabase db) {
+        try (Cursor c = db.rawQuery("PRAGMA secure_delete=ON", null)) {
+            c.moveToFirst();
+        }
     }
     @Override
     public void onCreate(SQLiteDatabase db) {
@@ -33,7 +50,25 @@ final class Library extends SQLiteOpenHelper {
     }
     @Override
     public void onUpgrade(SQLiteDatabase db, int from, int to) {
-        throw new IllegalStateException("Unexpected library version");
+        db.delete("stage_feeds", null, null);
+        try (Cursor c = db.rawQuery("SELECT id,url FROM feeds", null)) {
+            while (c.moveToNext()) {
+                String origin = origin(c.getString(1));
+                db.execSQL("UPDATE feeds SET title=CASE WHEN title=url THEN ? ELSE title END,url=? WHERE id=?",
+                    new Object[] {origin, origin, c.getLong(0)});
+            }
+        }
+    }
+    static String origin(String url) {
+        try {
+            URI uri = URI.create(url);
+            if (uri.getHost() != null && ("https".equalsIgnoreCase(uri.getScheme())
+                    || "http".equalsIgnoreCase(uri.getScheme())))
+                return uri.getScheme().toLowerCase(Locale.ROOT) + "://" + uri.getHost()
+                    + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+        } catch (IllegalArgumentException ignored) {
+        }
+        return "";
     }
     String meta(String key) {
         try (Cursor c =
@@ -43,6 +78,61 @@ final class Library extends SQLiteOpenHelper {
     }
     void setMeta(String key, String value) {
         getWritableDatabase().execSQL("INSERT OR REPLACE INTO meta VALUES(?,?)", new Object[] {key, value});
+    }
+    private static final String PAIRING_ALIAS = "dailynews.pairing";
+    private SecretKey pairingKey(boolean create) throws GeneralSecurityException, IOException {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        SecretKey key = (SecretKey) store.getKey(PAIRING_ALIAS, null);
+        if (key != null || !create)
+            return key;
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(PAIRING_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+        return generator.generateKey();
+    }
+    private String encryptPairing(String link) throws GeneralSecurityException, IOException {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, pairingKey(true));
+        byte[] encrypted = cipher.doFinal(link.getBytes(StandardCharsets.UTF_8));
+        return "v1:" + Base64.getEncoder().encodeToString(cipher.getIV()) + ":"
+            + Base64.getEncoder().encodeToString(encrypted);
+    }
+    synchronized String pairing() {
+        String value = meta("pairing");
+        if (value.isEmpty())
+            return "";
+        try {
+            if (value.startsWith("dailynews://pair?")) {
+                setMeta("pairing", encryptPairing(value));
+                return value;
+            }
+            String[] parts = value.split(":");
+            if (parts.length != 3 || !parts[0].equals("v1"))
+                return "";
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, pairingKey(false),
+                new GCMParameterSpec(128, Base64.getDecoder().decode(parts[1])));
+            return new String(cipher.doFinal(Base64.getDecoder().decode(parts[2])), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException | IOException | IllegalArgumentException e) {
+            // Never use plaintext if the Keystore is unavailable. Allow re-pairing.
+            return "";
+        }
+    }
+    synchronized void savePairing(String library, String link) throws GeneralSecurityException, IOException {
+        String encrypted = encryptPairing(link);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            setMeta("pairing", encrypted);
+            setMeta("library", library);
+            setMeta("revision", "");
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
     int pendingCount() {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT count(*) FROM pending", null)) {
@@ -58,10 +148,15 @@ final class Library extends SQLiteOpenHelper {
         return result;
     }
     void enqueue(JSONObject op) throws JSONException {
+        enqueue(op, null);
+    }
+    void enqueue(JSONObject op, String replace) throws JSONException {
         SQLiteDatabase db = getWritableDatabase();
         op.put("uid", UUID.randomUUID().toString());
         db.beginTransaction();
         try {
+            if (replace != null)
+                db.delete("pending", "uid=?", new String[] {replace});
             db.execSQL("INSERT INTO pending VALUES(?,?)", new Object[] {op.getString("uid"), op.toString()});
             overlay(db, op);
             db.setTransactionSuccessful();
@@ -82,6 +177,22 @@ final class Library extends SQLiteOpenHelper {
                 new Object[] {op.getBoolean("value") ? 1 : 0, id});
         }
     }
+    void acknowledgeFeeds(JSONArray batch) throws JSONException {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < batch.length(); i++) {
+                JSONObject op = batch.getJSONObject(i);
+                if ("feed".equals(op.getString("kind"))) {
+                    db.delete("pending", "uid=?", new String[] {op.getString("uid")});
+                    setMeta("revision", "");
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
     void startStage() {
         SQLiteDatabase db = getWritableDatabase();
         for (String name : new String[] {"articles", "feeds", "members"})
@@ -94,8 +205,9 @@ final class Library extends SQLiteOpenHelper {
             JSONArray feeds = page.optJSONArray("feeds");
             for (int i = 0; feeds != null && i < feeds.length(); i++) {
                 JSONObject f = feeds.getJSONObject(i);
+                String url = f.getString("url"), title = f.getString("title"), origin = origin(url);
                 db.execSQL("INSERT INTO stage_feeds VALUES(?,?,?,?,?)",
-                    new Object[] {f.getLong("id"), f.getString("title"), f.getString("url"),
+                    new Object[] {f.getLong("id"), title.equals(url) ? origin : title, origin,
                         f.getString("filter"), f.getInt("paused")});
             }
             JSONArray items = page.getJSONArray("articles");
@@ -116,7 +228,7 @@ final class Library extends SQLiteOpenHelper {
             db.endTransaction();
         }
     }
-    void finish(List<JSONObject> sent, String library, String pairing, String revision) throws JSONException {
+    void finish(List<JSONObject> sent, String library, String revision) throws JSONException {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
@@ -129,7 +241,6 @@ final class Library extends SQLiteOpenHelper {
             for (JSONObject op : pending()) overlay(db, op);
             setMeta("revision", revision);
             setMeta("library", library);
-            setMeta("pairing", pairing);
             setMeta("last", Long.toString(System.currentTimeMillis()));
             db.setTransactionSuccessful();
         } finally {

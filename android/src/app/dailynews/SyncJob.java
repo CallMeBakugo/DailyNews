@@ -19,7 +19,7 @@ public final class SyncJob extends JobService {
     }
     @Override
     public boolean onStartJob(JobParameters params) {
-        String link = Library.get(this).meta("pairing");
+        String link = Library.get(this).pairing();
         if (link.isEmpty() || Sync.busy.get())
             return false;
         Sync.start(this, link, (ok, msg) -> jobFinished(params, false));

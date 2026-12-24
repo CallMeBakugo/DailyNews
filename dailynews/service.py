@@ -1,7 +1,6 @@
 """Background work coordinated from the Qt event loop."""
 
 from concurrent.futures import ThreadPoolExecutor
-import logging
 import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -9,9 +8,6 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from .content import CleanContent, image_urls
 from . import network
 from .demo import DEMO_URL
-
-
-LOG = logging.getLogger(__name__)
 
 
 class LibraryService(QObject):
@@ -55,14 +51,14 @@ class LibraryService(QObject):
         interval = (feed["interval_minutes"] if feed is not None else None) or self.interval
         return int(time.time()) + interval * 60 + ((feed["id"] % 19) if feed is not None else 0)
 
-    def submit(self, pool, work, callback):
-        self.tasks[pool.submit(work)] = callback
+    def submit(self, pool, work, callback, url):
+        self.tasks[pool.submit(work)] = callback, url
 
     def discover(self, url, callback):
         if self.offline:
             callback(None, "DailyNews is offline. Turn off Work Offline to discover feeds.")
             return
-        self.submit(self.discovery_pool, lambda: network.discover(url), callback)
+        self.submit(self.discovery_pool, lambda: network.discover(url), callback, url)
 
     def remote_feeds(self):
         return [feed for feed in self.store.feeds() if feed["url"] != DEMO_URL]
@@ -123,11 +119,11 @@ class LibraryService(QObject):
         for future in list(self.tasks):
             if not future.done():
                 continue
-            callback = self.tasks.pop(future)
+            callback, url = self.tasks.pop(future)
             try:
                 result = future.result()
             except Exception as error:
-                LOG.debug("Background operation failed", exc_info=True)
+                network.log_failure(url, error)
                 callback(None, str(error) or type(error).__name__)
             else:
                 callback(result, "")
@@ -187,7 +183,8 @@ class LibraryService(QObject):
             elif not self.manual_queue and not self.feeds_running:
                 self.status.emit("Feeds are up to date.")
 
-        self.submit(self.feed_pool, lambda: network.refresh(feed["url"], feed["etag"], feed["modified"]), finished)
+        self.submit(self.feed_pool, lambda: network.refresh(feed["url"], feed["etag"], feed["modified"]),
+                    finished, feed["url"])
 
     def _icon(self, feed):
         feed_id = feed["id"]
@@ -199,7 +196,8 @@ class LibraryService(QObject):
             if asset:
                 self.changed.emit()
 
-        self.submit(self.feed_pool, lambda: network.fetch_icon(feed["site_url"], feed["icon_url"]), finished)
+        self.submit(self.feed_pool, lambda: network.fetch_icon(feed["site_url"], feed["icon_url"]),
+                    finished, feed["site_url"])
 
     def _article(self, article, fallback, cached, *, extract, images, index):
         article_id, url = article["id"], article["url"]
@@ -223,7 +221,7 @@ class LibraryService(QObject):
         pool = self.index_pool if index else self.reader_pool
         self.submit(pool, lambda: network.fetch_article(
             url, fallback, cached, extract=extract, images=images
-        ), finished)
+        ), finished, url)
 
     def stop(self):
         self.timer.stop()

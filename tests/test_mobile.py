@@ -1,6 +1,8 @@
+from ipaddress import ip_network
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from dailynews import demo, mobile
@@ -11,7 +13,8 @@ class SyncTests(TestCase):
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.store = Store(Path(folder.name) / "library.sqlite3")
+        self.path = Path(folder.name) / "library.sqlite3"
+        self.store = Store(self.path)
         self.addCleanup(self.store.close)
         demo.seed(self.store)
         mobile.initialize(self.store.db)
@@ -23,6 +26,43 @@ class SyncTests(TestCase):
 
     def send(self, ops):
         return mobile.exchange(self.store, dict(action="apply", library=self.library, operations=ops))
+
+    def test_pairing_codes_are_temporary_single_use_and_separate_from_sync(self):
+        server = mobile.LanServer("127.0.0.1", ip_network("127.0.0.0/8"), self.path, port=0)
+        self.addCleanup(server.stop)
+
+        def issue():
+            link = server.pairing_link()
+            self.assertNotIn(server.token, link)
+            params = parse_qs(urlsplit(link).query)
+            self.assertNotIn("key", params)
+            self.assertEqual(params["pin"], [server.pin])
+            return ("Bearer " + params["code"][0]).encode()
+
+        code = issue()
+        self.assertFalse(server.consume_code(b"Bearer invalid"))
+        self.assertTrue(server.consume_code(code))
+        self.assertFalse(server.consume_code(code))
+        code = issue()
+        server.expires = 0
+        self.assertFalse(server.consume_code(code))
+        code = issue()
+        server.cancel_pairing()
+        self.assertFalse(server.consume_code(code))
+
+    def test_feeds_require_https_and_only_origins_return_to_phone(self):
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            self.send([self.action("feed", url="http://example.org/rss")])
+        url = "https://example.org:8443/private/rss?token=secret"
+        self.send([self.action("feed", url=url)])
+        # Imported subscriptions can use the feed URL itself as the title.
+        with self.store.db:
+            self.store.db.execute("UPDATE feeds SET title=url WHERE url=?", (url,))
+        page = mobile.exchange(self.store, dict(action="page", library=self.library, after=0))
+        self.assertIn("https://example.org:8443", [feed["url"] for feed in page["feeds"]])
+        self.assertNotIn("private", str(page))
+        self.assertNotIn("secret", str(page))
+        self.assertIn(url, [row["url"] for row in self.store.feeds()])
 
     def test_retry_does_not_overwrite_later_desktop_edit(self):
         ops = [self.action("read", value=True), self.action("star", value=True),
