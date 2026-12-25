@@ -3,7 +3,6 @@ package app.dailynews;
 import android.app.*;
 import android.content.*;
 import android.database.Cursor;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.*;
@@ -16,8 +15,7 @@ import java.util.*;
 import org.json.*;
 
 public final class MainActivity extends Activity {
-    static final int PAPER = 0xfff8f7f1, INK = 0xff212c26, MUTED = 0xff52645a, GREEN = 0xff235d47,
-                     LINE = 0xffd6ddd3;
+    Palette palette;
     Library library;
     LinearLayout root;
     CursorAdapter adapter;
@@ -25,7 +23,7 @@ public final class MainActivity extends Activity {
     String scope = "Latest", feedName = "", message = "";
     long article = -1, feed = -1, lastAttempt = 0;
     int listPosition = 0, listTop = 0, readerY = 0;
-    ScrollView readerScroll;
+    ScrollView readerScroll, feedScroll;
     boolean pairingDialog;
     final Handler handler = new Handler(Looper.getMainLooper());
     final Runnable onWifi = () -> {
@@ -61,6 +59,7 @@ public final class MainActivity extends Activity {
     }
     @Override
     public void onCreate(Bundle state) {
+        palette = Palette.load(this);
         super.onCreate(state);
         library = Library.get(this);
         if (state != null) {
@@ -176,11 +175,11 @@ public final class MainActivity extends Activity {
     }
     void rule(LinearLayout parent) {
         View line = new View(this);
-        line.setBackgroundColor(LINE);
+        line.setBackgroundColor(palette.divider);
         parent.addView(line, -1, dp(1));
     }
     TextView action(String title, Runnable click) {
-        TextView t = text(title, 14, GREEN, false);
+        TextView t = text(title, 14, palette.accent, false);
         t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(48));
@@ -205,8 +204,9 @@ public final class MainActivity extends Activity {
         }
         list = null;
         readerScroll = null;
+        feedScroll = null;
         root = column();
-        root.setBackgroundColor(PAPER);
+        root.setBackgroundColor(palette.background);
         root.setOnApplyWindowInsetsListener((v, i) -> {
             android.graphics.Insets inset =
                 i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -220,7 +220,7 @@ public final class MainActivity extends Activity {
         root.addView(header);
         if (article != -1 || scope.equals("Feed"))
             header.addView(action("‹ Back", this::onBackPressed));
-        TextView brand = text("DailyNews", 32, INK, true);
+        TextView brand = text("DailyNews", 32, palette.foreground, true);
         pad(brand, 6, 4);
         grow(header, brand);
         TextView menu = action("Menu", () -> {});
@@ -241,9 +241,9 @@ public final class MainActivity extends Activity {
             TextView tab = action(name, () -> section(name));
             tabs.addView(tab);
             if (scope.equals(name) || (name.equals("Feeds") && scope.equals("Feed"))) {
-                tab.setTextColor(PAPER);
+                tab.setTextColor(palette.background);
                 GradientDrawable shape = new GradientDrawable();
-                shape.setColor(GREEN);
+                shape.setColor(palette.accent);
                 shape.setCornerRadius(dp(6));
                 tab.setMinHeight(dp(40));
                 tab.setBackground(shape);
@@ -257,7 +257,7 @@ public final class MainActivity extends Activity {
         TextView title = text(scope.equals("Feed") ? feedName
                 : scope.equals("Latest")           ? "Latest stories"
                                                    : scope,
-            24, INK, true);
+            24, palette.foreground, true);
         grow(titleRow, title);
         if (scope.equals("Feeds"))
             titleRow.addView(action("Add feed", () -> addFeed("")));
@@ -270,7 +270,7 @@ public final class MainActivity extends Activity {
     }
     void menu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
-        for (String s : new String[] {"Sync now", "Pair desktop", "Add feed"}) menu.getMenu().add(s);
+        for (String s : new String[] {"Sync now", "Pair desktop", "Add feed", "Theme"}) menu.getMenu().add(s);
         menu.setOnMenuItemClickListener(i -> {
             switch (i.getTitle().toString()) {
                 case "Sync now":
@@ -283,6 +283,9 @@ public final class MainActivity extends Activity {
                 case "Pair desktop":
                     pair("");
                     break;
+                case "Theme":
+                    chooseTheme();
+                    break;
                 default:
                     addFeed("");
             }
@@ -290,14 +293,37 @@ public final class MainActivity extends Activity {
         });
         menu.show();
     }
+    void chooseTheme() {
+        Palette.Choice[] choices = Palette.Choice.values();
+        String[] labels = new String[choices.length];
+        for (int i = 0; i < choices.length; i++)
+            labels[i] = choices[i].label;
+        new AlertDialog.Builder(this)
+            .setTitle("Theme")
+            .setSingleChoiceItems(labels, palette.choice.ordinal(), (dialog, index) -> {
+                dialog.dismiss();
+                if (choices[index] != palette.choice) {
+                    remember();
+                    int feedY = feedScroll == null ? 0 : feedScroll.getScrollY();
+                    palette = Palette.select(this, choices[index]);
+                    draw();
+                    if (feedScroll != null && feedY > 0) {
+                        ScrollView scroll = feedScroll;
+                        scroll.post(() -> scroll.scrollTo(0, feedY));
+                    }
+                }
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
     void empty(String title, String detail, String button, Runnable fn) {
         LinearLayout box = column();
         box.setGravity(Gravity.CENTER);
         pad(box, 32, 12);
-        TextView head = text(title, 24, INK, true);
+        TextView head = text(title, 24, palette.foreground, true);
         head.setGravity(Gravity.CENTER);
         box.addView(head);
-        TextView hint = text(detail, 15, MUTED, false);
+        TextView hint = text(detail, 15, palette.secondary, false);
         hint.setGravity(Gravity.CENTER);
         pad(hint, 0, 10);
         box.addView(hint);
@@ -316,7 +342,7 @@ public final class MainActivity extends Activity {
             : message;
         if (pending > 0)
             summary += " · " + pending + " pending";
-        TextView t = text(summary, 12, MUTED, false);
+        TextView t = text(summary, 12, palette.secondary, false);
         pad(t, 18, 8);
         root.addView(t);
     }
@@ -360,14 +386,14 @@ public final class MainActivity extends Activity {
         }
         list = new ListView(this);
         list.setDivider(null);
-        list.setCacheColorHint(Color.TRANSPARENT);
+        list.setCacheColorHint(Palette.LIST_CACHE_HINT);
         adapter = new CursorAdapter(this, stories, 0) {
             public View newView(Context ctx, Cursor c, ViewGroup p) {
                 LinearLayout wrap = column(), box = column();
                 pad(box, 18, 12);
                 wrap.addView(box);
-                box.addView(text("", 12, GREEN, false));
-                box.addView(text("", 22, INK, true));
+                box.addView(text("", 12, palette.accent, false));
+                box.addView(text("", 22, palette.foreground, true));
                 rule(wrap);
                 return wrap;
             }
@@ -384,7 +410,7 @@ public final class MainActivity extends Activity {
                     meta += "  ·  " + saveLabel(s(c, "save"));
                 TextView detail = (TextView) box.getChildAt(0);
                 detail.setText(meta);
-                detail.setTextColor(n(c, "is_read") == 0 ? GREEN : MUTED);
+                detail.setTextColor(n(c, "is_read") == 0 ? palette.accent : palette.secondary);
                 TextView title = (TextView) box.getChildAt(1);
                 title.setText(s(c, "title"));
                 title.setTypeface(Typeface.SERIF, n(c, "is_read") == 0 ? Typeface.BOLD : Typeface.NORMAL);
@@ -405,17 +431,17 @@ public final class MainActivity extends Activity {
         });
     }
     void feedList() {
-        ScrollView scroll = new ScrollView(this);
+        feedScroll = new ScrollView(this);
         LinearLayout content = column();
-        scroll.addView(content);
-        fill(root, scroll);
+        feedScroll.addView(content);
+        fill(root, feedScroll);
         try {
             for (JSONObject op : library.pending())
                 if (op.getString("kind").equals("feed")) {
                     String origin = Library.origin(op.getString("url"));
                     boolean review = !origin.startsWith("https://");
                     TextView queued = text((review ? "Tap to enter an HTTPS URL · " : "Pending · ") + origin,
-                        15, GREEN, false);
+                        15, palette.accent, false);
                     if (review)
                         queued.setOnClickListener(v -> addFeed("", op));
                     pad(queued, 18, 10);
@@ -431,8 +457,8 @@ public final class MainActivity extends Activity {
                 String name = s(c, "title") + (filter.isEmpty() ? "" : " · " + filter);
                 LinearLayout block = column();
                 pad(block, 18, 11);
-                block.addView(text(name + (n(c, "paused") == 0 ? "" : " · Paused"), 19, INK, true));
-                block.addView(text(s(c, "url"), 13, MUTED, false));
+                block.addView(text(name + (n(c, "paused") == 0 ? "" : " · Paused"), 19, palette.foreground, true));
+                block.addView(text(s(c, "url"), 13, palette.secondary, false));
                 block.setOnClickListener(v -> {
                     feed = id;
                     feedName = name;
@@ -444,7 +470,7 @@ public final class MainActivity extends Activity {
         }
         if (content.getChildCount() == 0) {
             TextView hint =
-                text("Add a feed URL or pair your desktop to see your subscriptions.", 16, MUTED, false);
+                text("Add a feed URL or pair your desktop to see your subscriptions.", 16, palette.secondary, false);
             pad(hint, 18, 16);
             content.addView(hint);
         }
@@ -472,14 +498,14 @@ public final class MainActivity extends Activity {
             fill(root, readerScroll);
             page.addView(text(s(c, "source") + "  ·  "
                     + DateFormat.getDateInstance().format(new Date(n(c, "published") * 1000L)),
-                14, GREEN, false));
-            TextView title = text(s(c, "title"), 32, INK, true);
+                14, palette.accent, false));
+            TextView title = text(s(c, "title"), 32, palette.foreground, true);
             pad(title, 0, 12);
             page.addView(title);
             rule(page);
             String body = s(c, "body");
             TextView story =
-                text(body.isEmpty() ? "This feed supplied a headline only." : body, 20, INK, true);
+                text(body.isEmpty() ? "This feed supplied a headline only." : body, 20, palette.foreground, true);
             story.setLineSpacing(dp(4), 1f);
             story.setTextIsSelectable(true);
             pad(story, 0, 15);

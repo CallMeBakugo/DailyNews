@@ -1,8 +1,48 @@
 <resources>
- <style name="NewsTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-  <item name="android:fontFamily">sans</item><item name="android:colorAccent">#205744</item>
-  <item name="android:statusBarColor">#f8f7f1</item><item name="android:navigationBarColor">#f8f7f1</item>
-  <item name="android:windowLightStatusBar">true</item><item name="android:windowLightNavigationBar">true</item>
-  <item name="android:windowBackground">#f8f7f1</item>
- </style>
+    <style name="NewsDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+        <item name="android:navigationBarColor">?android:attr/colorBackground</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorPrimary">?android:attr/colorBackground</item>
+        <item name="android:colorPrimaryDark">?android:attr/colorBackground</item>
+        <item name="android:textColorPrimary">?android:attr/colorForeground</item>
+        <item name="android:textColorAlertDialogListItem">?android:attr/colorForeground</item>
+        <item name="android:textColorHint">?android:attr/textColorSecondary</item>
+        <item name="android:colorControlHighlight">?android:attr/textColorHighlight</item>
+        <item name="android:colorButtonNormal">?android:attr/textColorHighlight</item>
+    </style>
+
+    <!-- The manifest uses Hackerman even before preferences can be read. -->
+    <style name="NewsTheme" parent="NewsDark">
+        <item name="android:colorBackground">@color/hackerman_background</item>
+        <item name="android:colorBackgroundFloating">@color/hackerman_surface</item>
+        <item name="android:colorForeground">@color/hackerman_foreground</item>
+        <item name="android:textColorSecondary">@color/hackerman_secondary</item>
+        <item name="android:textColorHighlight">@color/hackerman_selection</item>
+        <item name="android:colorAccent">@color/hackerman_accent</item>
+        <item name="android:colorError">@color/hackerman_error</item>
+    </style>
+
+    <style name="NewsGreen" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/green_control_accent</item>
+        <item name="android:statusBarColor">@color/green_background</item>
+        <item name="android:navigationBarColor">@color/green_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/green_background</item>
+    </style>
+
+    <style name="NewsCatppuccin" parent="NewsDark">
+        <item name="android:colorBackground">@color/catppuccin_background</item>
+        <item name="android:colorBackgroundFloating">@color/catppuccin_surface</item>
+        <item name="android:colorForeground">@color/catppuccin_foreground</item>
+        <item name="android:textColorSecondary">@color/catppuccin_secondary</item>
+        <item name="android:textColorHighlight">@color/catppuccin_selection</item>
+        <item name="android:colorAccent">@color/catppuccin_accent</item>
+        <item name="android:colorError">@color/catppuccin_error</item>
+    </style>
 </resources>

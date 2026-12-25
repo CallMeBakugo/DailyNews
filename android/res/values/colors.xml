@@ -1,3 +1,34 @@
 <resources>
+    <color name="hackerman_background">#0B0C16</color>
+    <color name="hackerman_foreground">#ddf7ff</color>
+    <color name="hackerman_secondary">#b5c5db</color>
+    <color name="hackerman_accent">#82FB9C</color>
+    <color name="hackerman_divider">#2d3450</color>
+    <color name="hackerman_preview">#06060c</color>
+    <color name="hackerman_surface">#151828</color>
+    <color name="hackerman_selection">#1f253a</color>
+    <!-- Hackerman's red is green by design. -->
+    <color name="hackerman_error">#50f872</color>
+
+    <color name="green_background">#f8f7f1</color>
+    <color name="green_foreground">#212c26</color>
+    <color name="green_secondary">#52645a</color>
+    <color name="green_accent">#235d47</color>
+    <color name="green_divider">#d6ddd3</color>
+    <color name="green_preview">#000000</color>
+    <color name="green_control_accent">#205744</color>
+
+    <color name="catppuccin_background">#1e1e2e</color>
+    <color name="catppuccin_foreground">#cdd6f4</color>
+    <color name="catppuccin_secondary">#bac2de</color>
+    <color name="catppuccin_accent">#89b4fa</color>
+    <color name="catppuccin_divider">#585b70</color>
+    <color name="catppuccin_preview">#101019</color>
+    <color name="catppuccin_surface">#313244</color>
+    <color name="catppuccin_selection">#45475a</color>
+    <color name="catppuccin_error">#f38ba8</color>
+
+    <!-- The launcher renders the adaptive icon independently of the activity theme. -->
     <color name="icon_green">#245C48</color>
+    <color name="icon_mark">#E5EFE4</color>
 </resources>

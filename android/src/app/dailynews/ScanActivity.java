@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.graphics.ImageFormat;
 import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
@@ -41,6 +40,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
     private int angle;
 
     @Override protected void onCreate(Bundle state) {
+        Palette palette = Palette.load(this);
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -51,7 +51,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
         instruction.setPadding(margin, margin, margin, margin);
         layout.addView(instruction);
         frame = new FrameLayout(this);
-        frame.setBackgroundColor(Color.BLACK);
+        frame.setBackgroundColor(palette.preview);
         preview = new TextureView(this);
         preview.setSurfaceTextureListener(this);
         frame.addView(preview, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
